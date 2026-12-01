@@ -1,0 +1,2072 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>科協儀器 維修月報表互動式整理與統計系統</title>
+  <!-- 載入 Tailwind CSS 與 Google Fonts (Noto Sans TC / Inter) -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- 載入標準 SheetJS 讀取引擎（專責 100% 穩定讀取舊版 .xls BIFF8 與新版 .xlsx），附多備援 CDN -->
+  <script
+    src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"
+    onerror="this.onerror=null;this.src='https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js';"
+  ></script>
+  <script>
+    // 備援檢查：若前兩組 CDN 未載入，動態掛載 unpkg 備援
+    window.addEventListener('DOMContentLoaded', function () {
+      if (typeof window.XLSX === 'undefined') {
+        var s = document.createElement('script');
+        s.src = 'https://unpkg.com/xlsx@0.18.5/dist/xlsx.full.min.js';
+        s.onload = function () {
+          window.XLSX_READER = window.XLSX;
+          updateEngineStatus();
+        };
+        document.head.appendChild(s);
+      } else {
+        window.XLSX_READER = window.XLSX;
+      }
+    });
+  </script>
+
+  <!-- 獨立載入 xlsx-js-style 專責匯出完整微軟正黑體、框線與底色樣式（保留原 window.XLSX 讀取器不受覆蓋） -->
+  <script>
+    window.__captureRawXLSX = function () {
+      if (window.XLSX && !window.XLSX_READER) {
+        window.XLSX_READER = window.XLSX;
+      }
+    };
+    window.__captureRawXLSX();
+  </script>
+  <script
+    src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"
+    onload="window.XLSX_STYLER = window.XLSX; if(window.XLSX_READER){ window.XLSX = window.XLSX_READER; }"
+    onerror="this.onerror=null;this.src='https://unpkg.com/xlsx-js-style@1.2.0/dist/xlsx.bundle.js';"
+  ></script>
+
+  <style>
+    body {
+      font-family: 'Inter', 'Noto Sans TC', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #f1f5f9;
+      color: #0f172a;
+    }
+    .table-input {
+      width: 100%;
+      background: transparent;
+      border: 1px solid transparent;
+      border-radius: 0.375rem;
+      padding: 0.35rem 0.5rem;
+      transition: all 0.15s ease;
+    }
+    .table-input:hover {
+      border-color: #cbd5e1;
+      background-color: #ffffff;
+    }
+    .table-input:focus {
+      outline: none;
+      border-color: #2563eb;
+      background-color: #ffffff;
+      box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.15);
+    }
+    /* 全區覆蓋式原生檔案選擇器，確保 iframe 與各瀏覽器皆可原生點擊與拖放 */
+    .file-overlay-input {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      opacity: 0;
+      cursor: pointer;
+      z-index: 10;
+    }
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #f1f5f9;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 4px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- 頂部導覽與報表參數設定列 -->
+  <header class="bg-slate-900 text-white shadow-md sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-blue-600 flex items-center justify-center shadow-inner shrink-0">
+          <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+          </svg>
+        </div>
+        <div>
+          <div class="flex flex-wrap items-center gap-2">
+            <h1 class="text-lg sm:text-xl font-bold tracking-tight">科協儀器｜維修月報表互動整理與統計系統</h1>
+            <span id="engineStatusBadge" class="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-slate-800 text-amber-300 border border-slate-700">
+              <span class="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse"></span>
+              正在檢查 Excel 解析引擎...
+            </span>
+          </div>
+          <p class="text-xs text-slate-300">純瀏覽器本機運算（資料不上傳雲端）‧ 支援 .xls / .xlsx 分批匯入與一鍵產表</p>
+        </div>
+      </div>
+
+      <!-- 報表基礎設定與下載按鈕 -->
+      <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+        <div class="flex items-center bg-slate-800 rounded-lg px-2.5 py-1.5 border border-slate-700">
+          <label for="rocYear" class="text-xs text-slate-300 mr-1.5">民國年</label>
+          <input id="rocYear" type="number" value="115" min="100" max="150"
+            class="w-14 bg-slate-900 text-white text-sm font-semibold text-center rounded border border-slate-600 py-0.5 focus:outline-none focus:border-blue-400"
+            onchange="updateMeta()" />
+        </div>
+        <div class="flex items-center bg-slate-800 rounded-lg px-2.5 py-1.5 border border-slate-700">
+          <label for="rocMonth" class="text-xs text-slate-300 mr-1.5">月份</label>
+          <select id="rocMonth"
+            class="bg-slate-900 text-white text-sm font-semibold rounded border border-slate-600 px-2 py-0.5 focus:outline-none focus:border-blue-400"
+            onchange="updateMeta()">
+            <option value="1">1 月</option>
+            <option value="2">2 月</option>
+            <option value="3">3 月</option>
+            <option value="4">4 月</option>
+            <option value="5">5 月</option>
+            <option value="6">6 月</option>
+            <option value="7">7 月</option>
+            <option value="8">8 月</option>
+            <option value="9">9 月</option>
+            <option value="10">10 月</option>
+            <option value="11" selected>11 月</option>
+            <option value="12">12 月</option>
+          </select>
+        </div>
+        <div class="flex items-center bg-slate-800 rounded-lg px-2.5 py-1.5 border border-slate-700">
+          <label for="handlerName" class="text-xs text-slate-300 mr-1.5">經辦</label>
+          <input id="handlerName" type="text" value="高雄  張泰瑋"
+            class="w-28 bg-slate-900 text-white text-sm rounded border border-slate-600 px-2 py-0.5 focus:outline-none focus:border-blue-400" />
+        </div>
+
+        <button onclick="exportExcelReport()"
+          class="bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white font-semibold text-sm px-4 py-2 rounded-lg shadow-md transition flex items-center gap-2 cursor-pointer">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+          </svg>
+          <span id="downloadBtnText">下載 Excel 月報表 (KB115_11_維修月報表.xlsx)</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- 系統提示訊息橫幅 -->
+  <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-sm"></div>
+
+  <!-- 主內容區 -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+    <!-- 步驟 1 ~ 3：分三次上傳區塊 -->
+    <section aria-label="分三批上傳單據區">
+      <div class="flex items-center justify-between mb-3">
+        <h2 class="text-base font-bold text-slate-800 flex items-center gap-2">
+          <span class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-blue-600 text-white text-xs font-bold">1</span>
+          分批上傳原始單據（支援點擊選檔或直接拖曳多個檔案）
+        </h2>
+        <button onclick="resetAllData()" class="text-xs text-slate-500 hover:text-rose-600 underline transition cursor-pointer">
+          清空全部資料重新開始
+        </button>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <!-- 第 1 批上傳：上月維修月報表範本 -->
+        <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-4 flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between mb-2">
+              <span class="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-indigo-700 bg-indigo-50 px-2.5 py-1 rounded-md">
+                第 1 批上傳
+              </span>
+              <span id="badgeStep1" class="text-xs font-medium text-slate-400">尚未匯入（可選填）</span>
+            </div>
+            <h3 class="font-bold text-slate-800 text-sm mb-1">上月維修月報表（延續未結案）</h3>
+            <p class="text-xs text-slate-500 mb-3">讀取「未結案」工作表清單，帶入本月追蹤與轉結案比對。</p>
+
+            <div id="dropZone1"
+              class="relative flex flex-col items-center justify-center border-2 border-dashed border-slate-300 hover:border-indigo-500 hover:bg-indigo-50/40 rounded-lg p-4 transition text-center">
+              <input
+                id="fileInput1"
+                type="file"
+                accept=".xls,.xlsx,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                class="file-overlay-input"
+                onchange="handleStep1Upload(this)"
+              />
+              <svg class="w-7 h-7 text-indigo-500 mb-1.5 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+              </svg>
+              <span class="text-xs font-semibold text-slate-700 pointer-events-none">點擊或拖曳上月報表 (.xlsx / .xls)</span>
+            </div>
+          </div>
+          <div id="fileList1" class="mt-3 space-y-1 max-h-28 overflow-y-auto text-xs"></div>
+        </div>
+
+        <!-- 第 2 批上傳：本月耗材／其它往來通知單 -->
+        <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-4 flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between mb-2">
+              <span class="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-blue-700 bg-blue-50 px-2.5 py-1 rounded-md">
+                第 2 批上傳
+              </span>
+              <span id="badgeStep2" class="text-xs font-medium text-slate-400">已匯入 0 份</span>
+            </div>
+            <h3 class="font-bold text-slate-800 text-sm mb-1">本月耗材／其它往來通知單</h3>
+            <p class="text-xs text-slate-500 mb-3">自動解析品名規格、數量、金額、廠牌與稅別，並歸入耗材統計。</p>
+
+            <div id="dropZone2"
+              class="relative flex flex-col items-center justify-center border-2 border-dashed border-slate-300 hover:border-blue-500 hover:bg-blue-50/40 rounded-lg p-4 transition text-center">
+              <input
+                id="fileInput2"
+                type="file"
+                accept=".xls,.xlsx,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                multiple
+                class="file-overlay-input"
+                onchange="handleStep2Upload(this)"
+              />
+              <svg class="w-7 h-7 text-blue-500 mb-1.5 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+              </svg>
+              <span class="text-xs font-semibold text-slate-700 pointer-events-none">可一次多選耗材通知單 (.xls / .xlsx)</span>
+            </div>
+          </div>
+          <div id="fileList2" class="mt-3 space-y-1 max-h-28 overflow-y-auto text-xs"></div>
+        </div>
+
+        <!-- 第 3 批上傳：本月維修案件往來通知單 -->
+        <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-4 flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between mb-2">
+              <span class="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-amber-700 bg-amber-50 px-2.5 py-1 rounded-md">
+                第 3 批上傳
+              </span>
+              <span id="badgeStep3" class="text-xs font-medium text-slate-400">已匯入 0 份</span>
+            </div>
+            <h3 class="font-bold text-slate-800 text-sm mb-1">本月維修案件往來通知單</h3>
+            <p class="text-xs text-slate-500 mb-3">歸類為維修結案，並自動比對第 1 批未結案清單剔除已完修案件。</p>
+
+            <div id="dropZone3"
+              class="relative flex flex-col items-center justify-center border-2 border-dashed border-slate-300 hover:border-amber-500 hover:bg-amber-50/40 rounded-lg p-4 transition text-center">
+              <input
+                id="fileInput3"
+                type="file"
+                accept=".xls,.xlsx,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                multiple
+                class="file-overlay-input"
+                onchange="handleStep3Upload(this)"
+              />
+              <svg class="w-7 h-7 text-amber-500 mb-1.5 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+              </svg>
+              <span class="text-xs font-semibold text-slate-700 pointer-events-none">可一次多選維修通知單 (.xls / .xlsx)</span>
+            </div>
+          </div>
+          <div id="fileList3" class="mt-3 space-y-1 max-h-28 overflow-y-auto text-xs"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 即時數據摘要卡片 -->
+    <section class="grid grid-cols-2 lg:grid-cols-4 gap-4" aria-label="報表統計摘要">
+      <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+        <div class="flex items-center justify-between text-xs font-medium text-slate-500 mb-1">
+          <span>維修結案總金額</span>
+          <span id="statClosedCount" class="bg-emerald-50 text-emerald-700 font-bold px-2 py-0.5 rounded-full">0 筆</span>
+        </div>
+        <div class="text-2xl font-bold text-slate-900">NT$ <span id="statClosedAmount">0</span></div>
+      </div>
+
+      <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+        <div class="flex items-center justify-between text-xs font-medium text-slate-500 mb-1">
+          <span>追蹤中未結案</span>
+          <span class="bg-amber-50 text-amber-700 font-bold px-2 py-0.5 rounded-full">待處理</span>
+        </div>
+        <div class="text-2xl font-bold text-slate-900"><span id="statOpenCount">0</span> <span class="text-sm font-normal text-slate-500">件</span></div>
+      </div>
+
+      <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+        <div class="flex items-center justify-between text-xs font-medium text-slate-500 mb-1">
+          <span>耗材／其它總金額</span>
+          <span id="statOtherCount" class="bg-blue-50 text-blue-700 font-bold px-2 py-0.5 rounded-full">0 筆</span>
+        </div>
+        <div class="text-2xl font-bold text-slate-900">NT$ <span id="statOtherAmount">0</span></div>
+      </div>
+
+      <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+        <div class="flex items-center justify-between text-xs font-medium text-slate-500 mb-1">
+          <span>耗材涵蓋廠牌</span>
+          <span id="statOtherQty" class="bg-indigo-50 text-indigo-700 font-bold px-2 py-0.5 rounded-full">總數 0</span>
+        </div>
+        <div class="text-2xl font-bold text-slate-900"><span id="statBrandCount">0</span> <span class="text-sm font-normal text-slate-500">個廠牌</span></div>
+      </div>
+    </section>
+
+    <!-- 步驟 4：互動式預覽、編輯與廠牌統計面板 -->
+    <section class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+      <!-- 分頁導覽列 -->
+      <div class="border-b border-slate-200 bg-slate-50 px-4 pt-3 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex flex-wrap gap-1.5" role="tablist">
+          <button id="tabBtn-closed" onclick="switchTab('closed')"
+            class="tab-btn px-4 py-2.5 text-sm font-bold rounded-t-lg border-t border-x border-slate-200 bg-white text-blue-600 -mb-px cursor-pointer">
+            1. 維修結案確認表 (<span id="tabCount-closed">0</span>)
+          </button>
+          <button id="tabBtn-open" onclick="switchTab('open')"
+            class="tab-btn px-4 py-2.5 text-sm font-semibold rounded-t-lg text-slate-600 hover:text-slate-900 hover:bg-slate-100 cursor-pointer">
+            2. 未結案進度管理 (<span id="tabCount-open">0</span>)
+          </button>
+          <button id="tabBtn-other" onclick="switchTab('other')"
+            class="tab-btn px-4 py-2.5 text-sm font-semibold rounded-t-lg text-slate-600 hover:text-slate-900 hover:bg-slate-100 cursor-pointer">
+            3. 耗材／其它收入明細 (<span id="tabCount-other">0</span>)
+          </button>
+          <button id="tabBtn-stats" onclick="switchTab('stats')"
+            class="tab-btn px-4 py-2.5 text-sm font-semibold rounded-t-lg text-slate-600 hover:text-slate-900 hover:bg-slate-100 cursor-pointer flex items-center gap-1.5">
+            <span>4. 耗材依廠牌自動統計</span>
+            <span class="bg-blue-600 text-white text-[10px] px-1.5 py-0.5 rounded-full">統計</span>
+          </button>
+        </div>
+
+        <div class="pb-2 text-xs text-slate-500">
+          提示：所有表格欄位皆可直接點擊修改，修改後統計與下載內容會同步更新
+        </div>
+      </div>
+
+      <!-- 分頁 1：維修結案確認表 -->
+      <div id="panel-closed" class="p-4 sm:p-6">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+          <div>
+            <h3 id="titleClosedPreview" class="text-base font-bold text-slate-800">科協儀器115年11月維修結案紀錄表</h3>
+            <p class="text-xs text-slate-500">包含本月維修通知單，以及從「未結案」轉入的已修復完成案件。</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <!-- 時間正倒序切換控制組 -->
+            <div class="inline-flex items-center bg-slate-100 p-1 rounded-lg border border-slate-200" role="group" aria-label="維修結案時間排序">
+              <button id="sortClosedAscBtn" onclick="setTableSort('closed', 'asc')"
+                class="px-2.5 py-1 text-xs font-bold rounded-md bg-white text-blue-700 shadow-xs transition cursor-pointer">
+                時間正序 ↑ (舊→新)
+              </button>
+              <button id="sortClosedDescBtn" onclick="setTableSort('closed', 'desc')"
+                class="px-2.5 py-1 text-xs font-semibold rounded-md text-slate-600 hover:text-slate-900 transition cursor-pointer">
+                時間倒序 ↓ (新→舊)
+              </button>
+            </div>
+            <button onclick="addClosedRow()"
+              class="bg-blue-50 hover:bg-blue-100 text-blue-700 font-semibold text-xs px-3 py-2 rounded-lg border border-blue-200 transition cursor-pointer">
+              + 手動新增一筆結案
+            </button>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto border border-slate-200 rounded-lg">
+          <table class="min-w-full divide-y divide-slate-200 text-sm">
+            <thead class="bg-slate-100 text-slate-700 text-xs uppercase">
+              <tr>
+                <th onclick="toggleTableSort('closed')"
+                  class="px-3 py-2.5 text-left w-32 cursor-pointer hover:bg-slate-200/80 select-none transition"
+                  title="點擊切換時間正序／倒序">
+                  <div class="flex items-center gap-1">
+                    <span>日期</span>
+                    <span id="thSortBadge-closed" class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-blue-100 text-blue-700">↑</span>
+                  </div>
+                </th>
+                <th class="px-3 py-2.5 text-left w-28">廠牌</th>
+                <th class="px-3 py-2.5 text-left w-32">型號</th>
+                <th class="px-3 py-2.5 text-left w-28">客戶名稱</th>
+                <th class="px-3 py-2.5 text-left w-32">電話</th>
+                <th class="px-3 py-2.5 text-left w-24">連絡人</th>
+                <th class="px-3 py-2.5 text-left min-w-[180px]">故障情況／處理說明</th>
+                <th class="px-3 py-2.5 text-left w-36">備註</th>
+                <th class="px-3 py-2.5 text-right w-28">金額</th>
+                <th class="px-3 py-2.5 text-center w-16">操作</th>
+              </tr>
+            </thead>
+            <tbody id="tbody-closed" class="divide-y divide-slate-200 bg-white"></tbody>
+            <tfoot class="bg-slate-50 font-bold text-slate-800">
+              <tr>
+                <td colspan="8" class="px-3 py-2.5 text-right">維修結案合計：</td>
+                <td class="px-3 py-2.5 text-right text-emerald-700" id="tfoot-closed-total">0</td>
+                <td></td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      </div>
+
+      <!-- 分頁 2：未結案進度管理 -->
+      <div id="panel-open" class="p-4 sm:p-6 hidden">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+          <div>
+            <h3 id="titleOpenPreview" class="text-base font-bold text-slate-800">科協儀器115年11月維修未結案紀錄表</h3>
+            <p class="text-xs text-slate-500">若某件未結案本月已修復完成（即使無往來單據），可直接點擊右側「轉已修復完成」移入結案表。</p>
+          </div>
+          <button onclick="addOpenRow()"
+            class="bg-amber-50 hover:bg-amber-100 text-amber-800 font-semibold text-xs px-3 py-2 rounded-lg border border-amber-200 transition cursor-pointer">
+            + 新增本月未結案
+          </button>
+        </div>
+
+        <div class="overflow-x-auto border border-slate-200 rounded-lg">
+          <table class="min-w-full divide-y divide-slate-200 text-sm">
+            <thead class="bg-slate-100 text-slate-700 text-xs uppercase">
+              <tr>
+                <th class="px-3 py-2.5 text-left w-28">日期</th>
+                <th class="px-3 py-2.5 text-left w-28">廠牌</th>
+                <th class="px-3 py-2.5 text-left w-32">型號</th>
+                <th class="px-3 py-2.5 text-left w-28">客戶名稱</th>
+                <th class="px-3 py-2.5 text-left w-32">電話</th>
+                <th class="px-3 py-2.5 text-left w-24">連絡人</th>
+                <th class="px-3 py-2.5 text-left min-w-[200px]">故障情況／目前進度</th>
+                <th class="px-3 py-2.5 text-left w-36">備註</th>
+                <th class="px-3 py-2.5 text-center w-44">狀態操作</th>
+              </tr>
+            </thead>
+            <tbody id="tbody-open" class="divide-y divide-slate-200 bg-white"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- 分頁 3：耗材／其它收入明細 -->
+      <div id="panel-other" class="p-4 sm:p-6 hidden">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+          <div>
+            <h3 id="titleOtherPreview" class="text-base font-bold text-slate-800">科協儀器115年11月其它收入記錄表</h3>
+            <p class="text-xs text-slate-500">對應第 2 批上傳的耗材、校正液、電極與雲端服務往來通知單。</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <!-- 時間正倒序切換控制組 -->
+            <div class="inline-flex items-center bg-slate-100 p-1 rounded-lg border border-slate-200" role="group" aria-label="耗材訂購時間排序">
+              <button id="sortOtherAscBtn" onclick="setTableSort('other', 'asc')"
+                class="px-2.5 py-1 text-xs font-bold rounded-md bg-white text-blue-700 shadow-xs transition cursor-pointer">
+                時間正序 ↑ (舊→新)
+              </button>
+              <button id="sortOtherDescBtn" onclick="setTableSort('other', 'desc')"
+                class="px-2.5 py-1 text-xs font-semibold rounded-md text-slate-600 hover:text-slate-900 transition cursor-pointer">
+                時間倒序 ↓ (新→舊)
+              </button>
+            </div>
+            <button onclick="addOtherRow()"
+              class="bg-blue-50 hover:bg-blue-100 text-blue-700 font-semibold text-xs px-3 py-2 rounded-lg border border-blue-200 transition cursor-pointer">
+              + 手動新增一筆耗材單
+            </button>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto border border-slate-200 rounded-lg">
+          <table class="min-w-full divide-y divide-slate-200 text-sm">
+            <thead class="bg-slate-100 text-slate-700 text-xs uppercase">
+              <tr>
+                <th onclick="toggleTableSort('other')"
+                  class="px-3 py-2.5 text-left w-32 cursor-pointer hover:bg-slate-200/80 select-none transition"
+                  title="點擊切換時間正序／倒序">
+                  <div class="flex items-center gap-1">
+                    <span>訂購日期</span>
+                    <span id="thSortBadge-other" class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-blue-100 text-blue-700">↑</span>
+                  </div>
+                </th>
+                <th class="px-3 py-2.5 text-left w-28">廠牌</th>
+                <th class="px-3 py-2.5 text-left min-w-[180px]">型號／品項</th>
+                <th class="px-3 py-2.5 text-center w-20">數量</th>
+                <th class="px-3 py-2.5 text-right w-28">總價</th>
+                <th class="px-3 py-2.5 text-left w-28">客戶名稱</th>
+                <th class="px-3 py-2.5 text-left w-32">電話</th>
+                <th class="px-3 py-2.5 text-left w-24">連絡人</th>
+                <th class="px-3 py-2.5 text-left w-24">備註</th>
+                <th class="px-3 py-2.5 text-center w-16">操作</th>
+              </tr>
+            </thead>
+            <tbody id="tbody-other" class="divide-y divide-slate-200 bg-white"></tbody>
+            <tfoot class="bg-slate-50 font-bold text-slate-800">
+              <tr>
+                <td colspan="3" class="px-3 py-2.5 text-right">耗材／其它合計：</td>
+                <td class="px-3 py-2.5 text-center text-blue-700" id="tfoot-other-qty">0</td>
+                <td class="px-3 py-2.5 text-right text-blue-700" id="tfoot-other-total">0</td>
+                <td colspan="5"></td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      </div>
+
+      <!-- 分頁 4：耗材依廠牌自動統計 -->
+      <div id="panel-stats" class="p-4 sm:p-6 hidden space-y-6">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 id="titleStatsPreview" class="text-base font-bold text-slate-800">科協儀器 115年11月 耗材廠牌分類統計表</h3>
+            <p class="text-xs text-slate-500">系統自動將同張單據內的不同廠牌與品項拆解加總，依廠牌總金額由高至低排列。</p>
+          </div>
+          <span class="text-xs bg-blue-50 text-blue-700 font-semibold px-3 py-1.5 rounded-lg border border-blue-200">
+            此統計表將同步匯出至 Excel「耗材廠牌統計」工作表
+          </span>
+        </div>
+
+        <!-- 區塊 A：各廠牌總覽彙總 -->
+        <div>
+          <h4 class="text-sm font-bold text-slate-700 mb-2 flex items-center gap-2">
+            <span class="w-2 h-4 bg-blue-600 rounded-sm inline-block"></span>
+            一、各廠牌耗材銷售總覽
+          </h4>
+          <div class="overflow-x-auto border border-slate-200 rounded-lg">
+            <table class="min-w-full divide-y divide-slate-200 text-sm">
+              <thead class="bg-slate-800 text-white text-xs uppercase">
+                <tr>
+                  <th class="px-4 py-2.5 text-left">廠牌</th>
+                  <th class="px-4 py-2.5 text-center">品項種類數</th>
+                  <th class="px-4 py-2.5 text-center">總數量</th>
+                  <th class="px-4 py-2.5 text-right">總金額 (NT$)</th>
+                  <th class="px-4 py-2.5 text-right w-44">金額佔比</th>
+                </tr>
+              </thead>
+              <tbody id="tbody-brand-overview" class="divide-y divide-slate-200 bg-white"></tbody>
+              <tfoot class="bg-slate-100 font-bold text-slate-900">
+                <tr>
+                  <td class="px-4 py-2.5">總計</td>
+                  <td class="px-4 py-2.5 text-center" id="stat-ov-items">0</td>
+                  <td class="px-4 py-2.5 text-center" id="stat-ov-qty">0</td>
+                  <td class="px-4 py-2.5 text-right text-blue-700" id="stat-ov-amount">0</td>
+                  <td class="px-4 py-2.5 text-right">100.0%</td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        </div>
+
+        <!-- 區塊 B：各廠牌項目及金額明細 -->
+        <div>
+          <h4 class="text-sm font-bold text-slate-700 mb-2 flex items-center gap-2">
+            <span class="w-2 h-4 bg-indigo-600 rounded-sm inline-block"></span>
+            二、各廠牌項目與金額明細
+          </h4>
+          <div class="overflow-x-auto border border-slate-200 rounded-lg">
+            <table class="min-w-full divide-y divide-slate-200 text-sm">
+              <thead class="bg-slate-800 text-white text-xs uppercase">
+                <tr>
+                  <th class="px-4 py-2.5 text-left w-36">廠牌</th>
+                  <th class="px-4 py-2.5 text-left">項目／型號規格</th>
+                  <th class="px-4 py-2.5 text-center w-28">訂購次數</th>
+                  <th class="px-4 py-2.5 text-center w-28">數量小計</th>
+                  <th class="px-4 py-2.5 text-right w-36">金額小計 (NT$)</th>
+                </tr>
+              </thead>
+              <tbody id="tbody-brand-details" class="divide-y divide-slate-200 bg-white"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    // =========================================================================
+    // 1. 全域狀態與客戶／廠牌標準化對照表
+    // =========================================================================
+    const state = {
+      rocYear: 115,
+      rocMonth: 11,
+      closedRows: [], // { date, brand, model, customer, phone, contact, issue, note, amount }
+      openRows: [],   // { date, brand, model, customer, phone, contact, issue, note }
+      otherRows: [],  // { date, brand, model, qty, amount, customer, phone, contact, note, items: [{brand, code, qty, amount}] }
+      closedSortOrder: "asc", // 'asc' (舊→新) | 'desc' (新→舊)
+      otherSortOrder: "asc",  // 'asc' (舊→新) | 'desc' (新→舊)
+      logsStep1: [],
+      logsStep2: [],
+      logsStep3: [],
+    };
+
+    const CUSTOMER_ALIAS = {
+      "國立屏東科技大學": "屏科大",
+      "屏東科技大學": "屏科大",
+      "高雄區農業改良場": "高改場",
+      "鳳山熱帶園藝試驗分所": "鳳試所",
+      "國立高雄科技大學": "高科大",
+      "高雄科技大學": "高科大",
+      "國立中山大學": "中山大學",
+      "中山大學": "中山大學",
+      "台灣帕卡表面科技": "台灣帕卡",
+      "大立高分子工業": "大立高分子",
+    };
+
+    const BRAND_ALIAS = {
+      TOADKK: "TOA-DKK",
+      "TOA-DKK": "TOA-DKK",
+      LICOR: "LI-COR",
+      "LI-COR": "LI-COR",
+      GOOGLE: "Google",
+      FELIX: "FELIX",
+      YAMATO: "YAMATO",
+      SUNTEX: "SUNTEX",
+    };
+
+    const TITLE_SUFFIXES = ["教授", "博士", "老師", "處長", "主任", "先生", "小姐"];
+
+    // =========================================================================
+    // 2. Excel 引擎狀態與提示通知
+    // =========================================================================
+    function getReaderXLSX() {
+      return window.XLSX_READER || window.XLSX || null;
+    }
+
+    function getStylerXLSX() {
+      return window.XLSX_STYLER || window.XLSX || null;
+    }
+
+    function updateEngineStatus() {
+      const badge = document.getElementById("engineStatusBadge");
+      if (!badge) return;
+      const readerOk = !!getReaderXLSX();
+      const stylerOk = !!getStylerXLSX();
+      if (readerOk && stylerOk) {
+        badge.className = "inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-950 text-emerald-300 border border-emerald-700";
+        badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> Excel 解析與樣式引擎已就緒`;
+      } else if (readerOk) {
+        badge.className = "inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-blue-950 text-blue-300 border border-blue-700";
+        badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-blue-400"></span> Excel 讀取引擎已就緒`;
+      } else {
+        badge.className = "inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-rose-950 text-rose-300 border border-rose-700";
+        badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-rose-400"></span> Excel 引擎載入中（請確認網路）`;
+      }
+    }
+
+    function showToast(message, type = "info") {
+      const container = document.getElementById("toastContainer");
+      if (!container) return;
+      const styles = {
+        success: "bg-emerald-900/95 text-emerald-50 border-emerald-700",
+        error: "bg-rose-900/95 text-rose-50 border-rose-700",
+        info: "bg-slate-900/95 text-slate-50 border-slate-700",
+      };
+      const el = document.createElement("div");
+      el.className = `px-4 py-3 rounded-xl border shadow-lg text-xs font-medium leading-relaxed transition-all duration-300 ${styles[type] || styles.info}`;
+      el.textContent = message;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = "0";
+        el.style.transform = "translateY(6px)";
+        setTimeout(() => el.remove(), 300);
+      }, 3600);
+    }
+
+    function escapeHtml(val) {
+      return String(val ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    // =========================================================================
+    // 3. 客戶／廠牌／規格標準化與時間正倒序排列工具
+    // =========================================================================
+    function normalizeCustomer(rawName) {
+      if (!rawName) return "";
+      let name = String(rawName).trim();
+      name = name.replace(/[\(（].*?[\)）]/g, "").trim();
+      for (const [key, alias] of Object.entries(CUSTOMER_ALIAS)) {
+        if (name.includes(key)) return alias;
+      }
+      return name.replace(/股份有限公司|有限公司/g, "").trim();
+    }
+
+    function normalizeBrand(rawBrand) {
+      if (rawBrand === null || rawBrand === undefined || !String(rawBrand).trim()) {
+        return "未標示廠牌";
+      }
+      const b = String(rawBrand).trim();
+      const key = b.toUpperCase().replace(/\s+/g, "");
+      return BRAND_ALIAS[key] || b;
+    }
+
+    function normalizeContact(rawContact) {
+      if (!rawContact) return "";
+      let c = String(rawContact).trim();
+      for (const suffix of TITLE_SUFFIXES) {
+        if (c.endsWith(suffix) && c.length > suffix.length) {
+          c = c.slice(0, -suffix.length).trim();
+        }
+      }
+      return c;
+    }
+
+    function parseQty(qtyVal) {
+      if (qtyVal === null || qtyVal === undefined || qtyVal === "") return 1;
+      const m = String(qtyVal).match(/(\d+)/);
+      return m ? parseInt(m[1], 10) : 1;
+    }
+
+    function parsePrice(priceVal) {
+      if (priceVal === null || priceVal === undefined || priceVal === "") return 0;
+      if (typeof priceVal === "number" && !Number.isNaN(priceVal)) return priceVal;
+      let s = String(priceVal).trim();
+      if (s.includes("/")) s = s.split("/").pop();
+      const nums = s.replace(/,/g, "").match(/[\d.]+/g);
+      return nums && nums.length > 0 ? parseFloat(nums[nums.length - 1]) : 0;
+    }
+
+    function extractModelCode(itemDesc) {
+      const text = String(itemDesc || "").trim().replace(/\n+/g, " ");
+      if (text.startsWith("1413us")) return text;
+      const m = text.match(/^([A-Za-z0-9\-]+(?:\([A-Za-z0-9\-]+\))?)/);
+      if (m && /\d/.test(m[1])) {
+        return m[1].replace(/-0-[A-Z0-9]+$/, "");
+      }
+      return text;
+    }
+
+    function parseDateToTimestamp(dateStr) {
+      if (!dateStr) return 0;
+      const parts = String(dateStr).trim().split(/[\/\-]/);
+      if (parts.length < 3) return 0;
+      let y = parseInt(parts[0], 10);
+      const m = parseInt(parts[1], 10);
+      const d = parseInt(parts[2], 10);
+      if (Number.isNaN(y) || Number.isNaN(m) || Number.isNaN(d)) return 0;
+      if (y < 1900) y += 1911;
+      return new Date(y, m - 1, d).getTime();
+    }
+
+    function sortRowsByDate(rows, order = "asc") {
+      if (!Array.isArray(rows)) return;
+      rows.sort((a, b) => {
+        const ta = parseDateToTimestamp(a.date);
+        const tb = parseDateToTimestamp(b.date);
+        return order === "desc" ? tb - ta : ta - tb;
+      });
+    }
+
+    function updateSortUI() {
+      const activeBtnCls =
+        "px-2.5 py-1 text-xs font-bold rounded-md bg-white text-blue-700 shadow-xs transition cursor-pointer";
+      const inactiveBtnCls =
+        "px-2.5 py-1 text-xs font-semibold rounded-md text-slate-600 hover:text-slate-900 transition cursor-pointer";
+
+      const cAsc = document.getElementById("sortClosedAscBtn");
+      const cDesc = document.getElementById("sortClosedDescBtn");
+      const cBadge = document.getElementById("thSortBadge-closed");
+      if (cAsc && cDesc) {
+        cAsc.className = state.closedSortOrder === "asc" ? activeBtnCls : inactiveBtnCls;
+        cDesc.className = state.closedSortOrder === "desc" ? activeBtnCls : inactiveBtnCls;
+      }
+      if (cBadge) {
+        cBadge.textContent = state.closedSortOrder === "asc" ? "↑" : "↓";
+      }
+
+      const oAsc = document.getElementById("sortOtherAscBtn");
+      const oDesc = document.getElementById("sortOtherDescBtn");
+      const oBadge = document.getElementById("thSortBadge-other");
+      if (oAsc && oDesc) {
+        oAsc.className = state.otherSortOrder === "asc" ? activeBtnCls : inactiveBtnCls;
+        oDesc.className = state.otherSortOrder === "desc" ? activeBtnCls : inactiveBtnCls;
+      }
+      if (oBadge) {
+        oBadge.textContent = state.otherSortOrder === "asc" ? "↑" : "↓";
+      }
+    }
+
+    function setTableSort(tableKey, order) {
+      if (tableKey === "closed") {
+        state.closedSortOrder = order;
+        sortRowsByDate(state.closedRows, order);
+      } else if (tableKey === "other") {
+        state.otherSortOrder = order;
+        sortRowsByDate(state.otherRows, order);
+      }
+      renderAll();
+    }
+
+    function toggleTableSort(tableKey) {
+      if (tableKey === "closed") {
+        setTableSort("closed", state.closedSortOrder === "asc" ? "desc" : "asc");
+      } else if (tableKey === "other") {
+        setTableSort("other", state.otherSortOrder === "asc" ? "desc" : "asc");
+      }
+    }
+
+    function formatExcelDateValue(val) {
+      if (val === null || val === undefined || val === "") return "";
+      if (val instanceof Date && !Number.isNaN(val.getTime())) {
+        return `${val.getFullYear()}/${val.getMonth() + 1}/${val.getDate()}`;
+      }
+      if (typeof val === "number" && val > 20000 && val < 80000) {
+        // Excel 序列日期轉換
+        const utcDays = Math.floor(val - 25569);
+        const d = new Date(utcDays * 86400 * 1000);
+        if (!Number.isNaN(d.getTime())) {
+          return `${d.getUTCFullYear()}/${d.getUTCMonth() + 1}/${d.getUTCDate()}`;
+        }
+      }
+      return String(val).trim();
+    }
+
+    function readWorkbookFromFile(file) {
+      return new Promise((resolve, reject) => {
+        const readerLib = getReaderXLSX();
+        if (!readerLib) {
+          reject(new Error("Excel 解析引擎尚未載入，請確認網路連線後重新整理頁面。"));
+          return;
+        }
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          try {
+            const data = new Uint8Array(e.target.result);
+            const wb = readerLib.read(data, { type: "array", cellDates: true });
+            resolve({ wb, readerLib });
+          } catch (err) {
+            reject(new Error(`無法解析 Excel 檔案 (${err.message})`));
+          }
+        };
+        reader.onerror = () => reject(new Error("瀏覽器讀取檔案失敗"));
+        reader.readAsArrayBuffer(file);
+      });
+    }
+
+    /**
+     * 解析單張《往來通知單》(.xls / .xlsx)
+     */
+    async function parseNoticeExcelFile(file) {
+      const { wb, readerLib } = await readWorkbookFromFile(file);
+      const firstSheetName = wb.SheetNames[0];
+      const ws = wb.Sheets[firstSheetName];
+      const rows = readerLib.utils.sheet_to_json(ws, { header: 1, defval: null, raw: true });
+
+      let rocYear = state.rocYear;
+      let month = state.rocMonth;
+      let day = 1;
+      let docNo = "";
+      let customerRaw = "";
+      let contactRaw = "";
+      let phoneRaw = "";
+      let taxNote = "";
+      let totalAmount = 0;
+      const items = [];
+
+      let inItems = false;
+      const maxR = Math.min(25, rows.length);
+
+      for (let r = 0; r < maxR; r++) {
+        const row = rows[r] || [];
+        const nonEmpty = [];
+        for (let c = 0; c < row.length; c++) {
+          if (row[c] !== null && row[c] !== undefined && String(row[c]).trim() !== "") {
+            nonEmpty.push({ c, v: row[c] });
+          }
+        }
+        if (nonEmpty.length === 0) continue;
+
+        const rowText = nonEmpty.map((x) => String(x.v).trim()).join(" ");
+
+        // 解析日期與單號
+        if (rowText.includes("NO.") && rowText.includes("年")) {
+          const nums = nonEmpty
+            .map((x) => (typeof x.v === "number" ? Math.floor(x.v) : parseInt(String(x.v), 10)))
+            .filter((n) => !Number.isNaN(n) && n > 0);
+          if (nums.length >= 3) {
+            rocYear = nums[0];
+            month = nums[1];
+            day = nums[2];
+          }
+          for (const cell of nonEmpty) {
+            const sv = String(cell.v).trim();
+            if (/^K\d+-/i.test(sv)) docNo = sv;
+          }
+        }
+
+        // 解析客戶名稱
+        if (rowText.includes("客") && rowText.includes("戶")) {
+          for (const cell of nonEmpty) {
+            const sv = String(cell.v).trim();
+            if (!sv.includes("客") && !sv.includes("戶")) {
+              customerRaw = sv;
+              break;
+            }
+          }
+        }
+
+        // 解析使用者（連絡人）
+        if (rowText.includes("使用者")) {
+          let foundLabel = false;
+          for (const cell of nonEmpty) {
+            const sv = String(cell.v).trim();
+            if (sv.includes("使用者")) {
+              foundLabel = true;
+              const after = sv.split(/[:：]/)[1]?.trim();
+              if (after) {
+                contactRaw = after;
+                break;
+              }
+            } else if (foundLabel && !sv.includes("訂單")) {
+              contactRaw = sv;
+              break;
+            }
+          }
+        }
+
+        // 解析電話
+        if (rowText.includes("電話")) {
+          let foundLabel = false;
+          for (const cell of nonEmpty) {
+            const sv = String(cell.v).trim();
+            if (sv.includes("電話")) {
+              foundLabel = true;
+              const after = sv.split(/[:：]/)[1]?.trim();
+              if (after) {
+                phoneRaw = after;
+                break;
+              }
+            } else if (foundLabel) {
+              phoneRaw = sv;
+              break;
+            }
+          }
+        }
+
+        // 品項表頭
+        if (rowText.includes("品") && rowText.includes("名") && rowText.includes("規")) {
+          inItems = true;
+          continue;
+        }
+
+        // 總計列
+        if (inItems && (rowText.includes("總計") || rowText.includes("合計"))) {
+          inItems = false;
+          for (const cell of nonEmpty) {
+            if (cell.c >= 12) {
+              const parsed = parsePrice(cell.v);
+              if (parsed > 0) totalAmount = parsed;
+            }
+            const sv = String(cell.v).trim();
+            if (sv.includes("含稅")) taxNote = "含稅";
+            else if (sv.includes("未稅") || sv.includes("未 稅")) taxNote = "未稅";
+          }
+          continue;
+        }
+
+        // 讀取品項明細列（需具備數量或金額欄位，避開底部說明文字）
+        if (inItems) {
+          const firstCell = nonEmpty[0];
+          const qtyVal = row.length > 12 ? row[12] : null;
+          const priceVal = row.length > 14 ? row[14] : null;
+          const brandVal = row.length > 19 ? row[19] : null;
+          const noteVal = row.length > 22 ? row[22] : null;
+
+          if (firstCell.c <= 2 && (qtyVal !== null || priceVal !== null)) {
+            const desc = String(firstCell.v).trim();
+            const qty = parseQty(qtyVal);
+            const amount = parsePrice(priceVal);
+            const brand = normalizeBrand(brandVal);
+
+            if (!taxNote && noteVal !== null) {
+              const ns = String(noteVal);
+              if (ns.includes("含稅")) taxNote = "含稅";
+              else if (ns.includes("未稅") || ns.includes("未 稅")) taxNote = "未稅";
+            }
+
+            items.push({
+              desc: desc.replace(/\n+/g, " "),
+              code: extractModelCode(desc),
+              qty,
+              amount,
+              brand,
+            });
+          }
+        }
+      }
+
+      if (totalAmount === 0 && items.length > 0) {
+        totalAmount = items.reduce((s, it) => s + it.amount, 0);
+      }
+
+      const adYear = rocYear + 1911;
+      const dateStr = `${adYear}/${month}/${day}`;
+
+      return {
+        fileName: file.name,
+        docNo,
+        rocYear,
+        rocMonth: month,
+        date: dateStr,
+        customer: normalizeCustomer(customerRaw),
+        phone: String(phoneRaw || "").trim(),
+        contact: normalizeContact(contactRaw),
+        items,
+        totalQty: items.reduce((s, it) => s + it.qty, 0),
+        totalAmount,
+        taxNote,
+      };
+    }
+
+    // =========================================================================
+    // 4. 分三批上傳事件處理（支援點擊選檔與拖放，處理後重設 input.value）
+    // =========================================================================
+    function renderUploadLog(containerId, logs) {
+      const box = document.getElementById(containerId);
+      if (!box) return;
+      if (!logs || logs.length === 0) {
+        box.innerHTML = "";
+        return;
+      }
+      box.innerHTML = logs
+        .map((item) => {
+          if (item.ok) {
+            return `<div class="flex items-center justify-between bg-emerald-50 text-emerald-800 px-2 py-1 rounded border border-emerald-200">
+              <span class="truncate font-medium">✓ ${escapeHtml(item.name)}</span>
+              <span class="ml-2 shrink-0 text-[11px] text-emerald-600">${escapeHtml(item.detail)}</span>
+            </div>`;
+          }
+          return `<div class="bg-rose-50 text-rose-700 px-2 py-1 rounded border border-rose-200">
+            ✕ ${escapeHtml(item.name)}：${escapeHtml(item.detail)}
+          </div>`;
+        })
+        .join("");
+    }
+
+    /** 第 1 批上傳：讀取上月維修月報表的「未結案」工作表 */
+    async function handleStep1Upload(inputOrFiles) {
+      const files = inputOrFiles instanceof FileList ? inputOrFiles : inputOrFiles?.files;
+      if (!files || files.length === 0) return;
+
+      const file = files[0];
+      try {
+        const { wb, readerLib } = await readWorkbookFromFile(file);
+        const targetSheetName = wb.SheetNames.find((n) => n.includes("未結案")) || wb.SheetNames[0];
+        const ws = wb.Sheets[targetSheetName];
+        const rows = readerLib.utils.sheet_to_json(ws, { header: 1, defval: null, raw: true });
+
+        const importedOpen = [];
+        for (let r = 2; r < rows.length; r++) {
+          const row = rows[r] || [];
+          const dtVal = row[0];
+          const modelVal = row[2];
+          const custVal = row[3];
+          if (!dtVal && !modelVal && !custVal) continue;
+          const dateStr = formatExcelDateValue(dtVal);
+          if (!dateStr || dateStr.includes("合計")) continue;
+
+          importedOpen.push({
+            date: dateStr,
+            brand: String(row[1] || "").trim(),
+            model: String(row[2] || "").trim(),
+            customer: String(row[3] || "").trim(),
+            phone: String(row[4] || "").trim(),
+            contact: String(row[5] || "").trim(),
+            issue: String(row[6] || "").trim(),
+            note: String(row[8] || row[7] || "").trim(),
+          });
+        }
+
+        // 若第 3 批已經先上傳過結案單，自動剔除已結案項目
+        const closedSet = new Set(
+          state.closedRows.map((c) => `${c.customer}|${c.model}`.toLowerCase())
+        );
+        state.openRows = importedOpen.filter(
+          (o) => !closedSet.has(`${o.customer}|${o.model}`.toLowerCase())
+        );
+
+        state.logsStep1 = [
+          { ok: true, name: file.name, detail: `載入 ${state.openRows.length} 筆未結案` },
+        ];
+        document.getElementById("badgeStep1").textContent = `已載入 ${state.openRows.length} 筆`;
+        document.getElementById("badgeStep1").className = "text-xs font-bold text-emerald-600";
+        renderUploadLog("fileList1", state.logsStep1);
+        renderAll();
+        switchTab("open");
+        showToast(`已成功讀取上月「${targetSheetName}」，共 ${state.openRows.length} 筆待追蹤案件`, "success");
+      } catch (err) {
+        state.logsStep1 = [{ ok: false, name: file.name, detail: err.message }];
+        renderUploadLog("fileList1", state.logsStep1);
+        showToast(`讀取失敗：${err.message}`, "error");
+      } finally {
+        const inp = document.getElementById("fileInput1");
+        if (inp) inp.value = "";
+      }
+    }
+
+    /** 第 2 批上傳：本月耗材／其它往來通知單（支援多檔複選） */
+    async function handleStep2Upload(inputOrFiles) {
+      const files = inputOrFiles instanceof FileList ? inputOrFiles : inputOrFiles?.files;
+      if (!files || files.length === 0) return;
+
+      let successCount = 0;
+      for (const file of Array.from(files)) {
+        try {
+          const parsed = await parseNoticeExcelFile(file);
+          const uniqueBrands = [...new Set(parsed.items.map((it) => it.brand))].join("、");
+          const modelsText =
+            parsed.items.length > 1
+              ? parsed.items.map((it) => `${it.code}*${it.qty}`).join("、")
+              : parsed.items[0]?.code || "";
+
+          state.otherRows.push({
+            date: parsed.date,
+            brand: uniqueBrands,
+            model: modelsText,
+            qty: parsed.totalQty,
+            amount: parsed.totalAmount,
+            customer: parsed.customer,
+            phone: parsed.phone,
+            contact: parsed.contact,
+            note: parsed.taxNote,
+            items: parsed.items,
+          });
+
+          state.logsStep2.push({
+            ok: true,
+            name: file.name,
+            detail: `${parsed.customer} / NT$${parsed.totalAmount.toLocaleString()}`,
+          });
+          successCount++;
+        } catch (err) {
+          state.logsStep2.push({
+            ok: false,
+            name: file.name,
+            detail: err.message,
+          });
+        }
+      }
+
+      const okTotal = state.logsStep2.filter((x) => x.ok).length;
+      document.getElementById("badgeStep2").textContent = `已匯入 ${okTotal} 份`;
+      document.getElementById("badgeStep2").className = "text-xs font-bold text-blue-600";
+      sortRowsByDate(state.otherRows, state.otherSortOrder);
+      renderUploadLog("fileList2", state.logsStep2);
+      renderAll();
+      if (successCount > 0) {
+        switchTab("other");
+        showToast(`已成功匯入 ${successCount} 份耗材往來通知單並更新廠牌統計`, "success");
+      } else {
+        showToast("本次上傳的檔案皆無法解析，請檢查檔案格式", "error");
+      }
+
+      const inp = document.getElementById("fileInput2");
+      if (inp) inp.value = "";
+    }
+
+    /** 第 3 批上傳：本月維修案件往來通知單（支援多檔複選，並比對核銷未結案） */
+    async function handleStep3Upload(inputOrFiles) {
+      const files = inputOrFiles instanceof FileList ? inputOrFiles : inputOrFiles?.files;
+      if (!files || files.length === 0) return;
+
+      let successCount = 0;
+      let autoResolvedCount = 0;
+
+      for (const file of Array.from(files)) {
+        try {
+          const parsed = await parseNoticeExcelFile(file);
+          const uniqueBrands = [...new Set(parsed.items.map((it) => it.brand))].join("、");
+          const modelsText = parsed.items.map((it) => it.code).join("、");
+          const issueText = parsed.items.map((it) => it.desc).join("、");
+          const noteText = parsed.docNo
+            ? parsed.taxNote
+              ? `單號 ${parsed.docNo} (${parsed.taxNote})`
+              : `單號 ${parsed.docNo}`
+            : parsed.taxNote;
+
+          state.closedRows.push({
+            date: parsed.date,
+            brand: uniqueBrands,
+            model: modelsText,
+            customer: parsed.customer,
+            phone: parsed.phone,
+            contact: parsed.contact,
+            issue: issueText,
+            note: noteText,
+            amount: parsed.totalAmount,
+          });
+
+          // 比對並自動核銷第 1 批「未結案」清單中相同客戶與型號的案件
+          const beforeLen = state.openRows.length;
+          const itemCodes = parsed.items.map((it) => it.code.toLowerCase());
+          state.openRows = state.openRows.filter((o) => {
+            const sameCustomer = o.customer === parsed.customer;
+            const sameModel = itemCodes.some(
+              (code) => code && (o.model.toLowerCase().includes(code) || code.includes(o.model.toLowerCase()))
+            );
+            return !(sameCustomer && sameModel);
+          });
+          autoResolvedCount += beforeLen - state.openRows.length;
+
+          state.logsStep3.push({
+            ok: true,
+            name: file.name,
+            detail: `${parsed.customer} / NT$${parsed.totalAmount.toLocaleString()}`,
+          });
+          successCount++;
+        } catch (err) {
+          state.logsStep3.push({
+            ok: false,
+            name: file.name,
+            detail: err.message,
+          });
+        }
+      }
+
+      const okTotal = state.logsStep3.filter((x) => x.ok).length;
+      document.getElementById("badgeStep3").textContent = `已匯入 ${okTotal} 份`;
+      document.getElementById("badgeStep3").className = "text-xs font-bold text-amber-600";
+      sortRowsByDate(state.closedRows, state.closedSortOrder);
+      renderUploadLog("fileList3", state.logsStep3);
+      renderAll();
+      if (successCount > 0) {
+        switchTab("closed");
+        const extraMsg = autoResolvedCount > 0 ? `（並自動核銷 ${autoResolvedCount} 筆上月未結案）` : "";
+        showToast(`已成功匯入 ${successCount} 份維修結案通知單${extraMsg}`, "success");
+      } else {
+        showToast("本次上傳的維修單無法解析，請檢查檔案格式", "error");
+      }
+
+      const inp = document.getElementById("fileInput3");
+      if (inp) inp.value = "";
+    }
+
+    // =========================================================================
+    // 5. 互動式表格渲染、即時編輯、狀態轉換與廠牌統計
+    // =========================================================================
+    function updateMeta() {
+      const yr = parseInt(document.getElementById("rocYear").value, 10) || 115;
+      const mo = parseInt(document.getElementById("rocMonth").value, 10) || 11;
+      state.rocYear = yr;
+      state.rocMonth = mo;
+
+      document.getElementById("downloadBtnText").textContent = `下載 Excel 月報表 (KB${yr}_${mo}_維修月報表.xlsx)`;
+      document.getElementById("titleClosedPreview").textContent = `科協儀器${yr}年${mo}月維修結案紀錄表`;
+      document.getElementById("titleOpenPreview").textContent = `科協儀器${yr}年${mo}月維修未結案紀錄表`;
+      document.getElementById("titleOtherPreview").textContent = `科協儀器${yr}年${mo}月其它收入記錄表`;
+      document.getElementById("titleStatsPreview").textContent = `科協儀器 ${yr}年${mo}月 耗材廠牌分類統計表`;
+    }
+
+    function switchTab(tabName) {
+      const tabs = ["closed", "open", "other", "stats"];
+      tabs.forEach((t) => {
+        const panel = document.getElementById(`panel-${t}`);
+        const btn = document.getElementById(`tabBtn-${t}`);
+        if (t === tabName) {
+          panel.classList.remove("hidden");
+          btn.className =
+            "tab-btn px-4 py-2.5 text-sm font-bold rounded-t-lg border-t border-x border-slate-200 bg-white text-blue-600 -mb-px cursor-pointer";
+        } else {
+          panel.classList.add("hidden");
+          btn.className =
+            "tab-btn px-4 py-2.5 text-sm font-semibold rounded-t-lg text-slate-600 hover:text-slate-900 hover:bg-slate-100 cursor-pointer flex items-center gap-1.5";
+        }
+      });
+    }
+
+    function computeBrandStatistics() {
+      const brandMap = new Map();
+
+      state.otherRows.forEach((row) => {
+        const subItems =
+          Array.isArray(row.items) && row.items.length > 0
+            ? row.items
+            : [
+                {
+                  brand: normalizeBrand(row.brand),
+                  code: row.model || "未命名耗材",
+                  qty: Number(row.qty) || 1,
+                  amount: Number(row.amount) || 0,
+                },
+              ];
+
+        subItems.forEach((it) => {
+          const bName = normalizeBrand(it.brand);
+          const itemKey = String(it.code || "未命名耗材").trim();
+          if (!brandMap.has(bName)) brandMap.set(bName, new Map());
+          const itemMap = brandMap.get(bName);
+          if (!itemMap.has(itemKey)) {
+            itemMap.set(itemKey, { itemName: itemKey, orders: 0, qty: 0, amount: 0 });
+          }
+          const entry = itemMap.get(itemKey);
+          entry.orders += 1;
+          entry.qty += Number(it.qty) || 0;
+          entry.amount += Number(it.amount) || 0;
+        });
+      });
+
+      const result = [];
+      brandMap.forEach((itemMap, brand) => {
+        const itemsArr = Array.from(itemMap.values()).sort((a, b) => b.amount - a.amount);
+        const totalQty = itemsArr.reduce((s, x) => s + x.qty, 0);
+        const totalAmount = itemsArr.reduce((s, x) => s + x.amount, 0);
+        result.push({
+          brand,
+          itemCount: itemsArr.length,
+          totalQty,
+          totalAmount,
+          items: itemsArr,
+        });
+      });
+
+      return result.sort((a, b) => b.totalAmount - a.totalAmount);
+    }
+
+    function renderClosedTable() {
+      const tbody = document.getElementById("tbody-closed");
+      if (state.closedRows.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="10" class="px-4 py-8 text-center text-slate-400 text-xs">尚無維修結案資料，請上傳第 3 批維修往來通知單或從「未結案」轉入。</td></tr>`;
+      } else {
+        tbody.innerHTML = state.closedRows
+          .map(
+            (r, idx) => `
+          <tr class="hover:bg-slate-50">
+            <td class="px-2 py-1.5"><input class="table-input" value="${escapeHtml(r.date)}" onchange="updateClosedField(${idx}, 'date', this.value)" /></td>
+            <td class="px-2 py-1.5"><input class="table-input" value="${escapeHtml(r.brand)}" onchange="updateClosedField(${idx}, 'brand', this.value)" /></td>
+            <td class="px-2 py-1.5"><input class="table-input" value="${escapeHtml(r.model)}" onchange="updateClosedField(${idx}, 'model', this.value)" /></td>
+            <td class="px-2 py-1.5"><input class="table-input" value="${escapeHtml(r.customer)}" onchange="updateClosedField(${idx}, 'customer', this.value)" /></td>
+            <td class="px-2 py-1.5"><input class="table-input" value="${escapeHtml(r.phone)}" onchange="updateClosedField(${idx}, 'phone', this.value)" /></td>
+            <td class="px-2 py-1.5"><input class="table-input" value="${escapeHtml(r.contact)}" onchange="updateClosedField(${idx}, 'contact', this.value)" /></td>
+            <td class="px-2 py-1.5"><input class="table-input" value="${escapeHtml(r.issue)}" onchange="updateClosedField(${idx}, 'issue', this.value)" /></td>
+            <td class="px-2 py-1.5"><input class="table-input" value="${escapeHtml(r.note)}" onchange="updateClosedField(${idx}, 'note', this.value)" /></td>
+            <td class="px-2 py-1.5"><input type="number" class="table-input text-right font-semibold" value="${r.amount || ""}" placeholder="0" onchange="updateClosedField(${idx}, 'amount', Number(this.value) || 0)" /></td>
+            <td class="px-2 py-1.5 text-center">
+              <button onclick="deleteClosedRow(${idx})" class="text-slate-400 hover:text-rose-600 text-xs font-bold px-2 py-1 cursor-pointer" title="刪除此列">✕</button>
+            </td>
+          </tr>`
+          )
+          .join("");
+      }
+      const total = state.closedRows.reduce((s, r) => s + (Number(r.amount) || 0), 0);
+      document.getElementById("tfoot-closed-total").textContent = total.toLocaleString();
+    }
+
+    function renderOpenTable() {
+      const tbody = document.getElementById("tbody-open");
+      if (state.openRows.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="9" class="px-4 py-8 text-center text-slate-400 text-xs">目前無追蹤中的未結案案件（可透過第 1 批上傳載入上月未結案清單）。</td></tr>`;
+      } else {
+        tbody.innerHTML = state.openRows
+          .map(
+            (r, idx) => `
+          <tr class="hover:bg-amber-50/40">
+            <td class="px-2 py-1.5"><input class="table-input" value="${escapeHtml(r.date)}" onchange="updateOpenField(${idx}, 'date', this.value)" /></td>
+            <td class="px-2 py-1.5"><input class="table-input" value="${escapeHtml(r.brand)}" onchange="updateOpenField(${idx}, 'brand', this.value)" /></td>
+            <td class="px-2 py-1.5"><input class="table-input" value="${escapeHtml(r.model)}" onchange="updateOpenField(${idx}, 'model', this.value)" /></td>
+            <td class="px-2 py-1.5"><input class="table-input" value="${escapeHtml(r.customer)}" onchange="updateOpenField(${idx}, 'customer', this.value)" /></td>
+            <td class="px-2 py-1.5"><input class="table-input" value="${escapeHtml(r.phone)}" onchange="updateOpenField(${idx}, 'phone', this.value)" /></td>
+            <td class="px-2 py-1.5"><input class="table-input" value="${escapeHtml(r.contact)}" onchange="updateOpenField(${idx}, 'contact', this.value)" /></td>
+            <td class="px-2 py-1.5"><input class="table-input" value="${escapeHtml(r.issue)}" onchange="updateOpenField(${idx}, 'issue', this.value)" /></td>
+            <td class="px-2 py-1.5"><input class="table-input" value="${escapeHtml(r.note)}" onchange="updateOpenField(${idx}, 'note', this.value)" /></td>
+            <td class="px-2 py-1.5 text-center whitespace-nowrap">
+              <button onclick="convertOpenToClosed(${idx})"
+                class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold px-2.5 py-1 rounded shadow-xs transition cursor-pointer mr-1">
+                轉已修復完成
+              </button>
+              <button onclick="deleteOpenRow(${idx})" class="text-slate-400 hover:text-rose-600 text-xs font-bold px-1.5 py-1 cursor-pointer" title="刪除此列">✕</button>
+            </td>
+          </tr>`
+          )
+          .join("");
+      }
+    }
+
+    function renderOtherTable() {
+      const tbody = document.getElementById("tbody-other");
+      if (state.otherRows.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="10" class="px-4 py-8 text-center text-slate-400 text-xs">尚無耗材／其它收入資料，請於第 2 批上傳耗材往來通知單。</td></tr>`;
+      } else {
+        tbody.innerHTML = state.otherRows
+          .map(
+            (r, idx) => `
+          <tr class="hover:bg-slate-50">
+            <td class="px-2 py-1.5"><input class="table-input" value="${escapeHtml(r.date)}" onchange="updateOtherField(${idx}, 'date', this.value)" /></td>
+            <td class="px-2 py-1.5"><input class="table-input" value="${escapeHtml(r.brand)}" onchange="updateOtherField(${idx}, 'brand', this.value)" /></td>
+            <td class="px-2 py-1.5"><input class="table-input" value="${escapeHtml(r.model)}" onchange="updateOtherField(${idx}, 'model', this.value)" /></td>
+            <td class="px-2 py-1.5"><input type="number" class="table-input text-center" value="${r.qty}" onchange="updateOtherField(${idx}, 'qty', Number(this.value) || 0)" /></td>
+            <td class="px-2 py-1.5"><input type="number" class="table-input text-right font-semibold" value="${r.amount}" onchange="updateOtherField(${idx}, 'amount', Number(this.value) || 0)" /></td>
+            <td class="px-2 py-1.5"><input class="table-input" value="${escapeHtml(r.customer)}" onchange="updateOtherField(${idx}, 'customer', this.value)" /></td>
+            <td class="px-2 py-1.5"><input class="table-input" value="${escapeHtml(r.phone)}" onchange="updateOtherField(${idx}, 'phone', this.value)" /></td>
+            <td class="px-2 py-1.5"><input class="table-input" value="${escapeHtml(r.contact)}" onchange="updateOtherField(${idx}, 'contact', this.value)" /></td>
+            <td class="px-2 py-1.5"><input class="table-input" value="${escapeHtml(r.note)}" onchange="updateOtherField(${idx}, 'note', this.value)" /></td>
+            <td class="px-2 py-1.5 text-center">
+              <button onclick="deleteOtherRow(${idx})" class="text-slate-400 hover:text-rose-600 text-xs font-bold px-2 py-1 cursor-pointer" title="刪除此列">✕</button>
+            </td>
+          </tr>`
+          )
+          .join("");
+      }
+      const totalQty = state.otherRows.reduce((s, r) => s + (Number(r.qty) || 0), 0);
+      const totalAmt = state.otherRows.reduce((s, r) => s + (Number(r.amount) || 0), 0);
+      document.getElementById("tfoot-other-qty").textContent = totalQty.toLocaleString();
+      document.getElementById("tfoot-other-total").textContent = totalAmt.toLocaleString();
+    }
+
+    function renderBrandStatsTables() {
+      const brandStats = computeBrandStatistics();
+      const grandAmt = brandStats.reduce((s, b) => s + b.totalAmount, 0);
+      const grandQty = brandStats.reduce((s, b) => s + b.totalQty, 0);
+      const grandItems = brandStats.reduce((s, b) => s + b.itemCount, 0);
+
+      const tbodyOv = document.getElementById("tbody-brand-overview");
+      const tbodyDet = document.getElementById("tbody-brand-details");
+
+      if (brandStats.length === 0) {
+        tbodyOv.innerHTML = `<tr><td colspan="5" class="px-4 py-6 text-center text-slate-400 text-xs">尚無耗材資料可供統計。</td></tr>`;
+        tbodyDet.innerHTML = `<tr><td colspan="5" class="px-4 py-6 text-center text-slate-400 text-xs">尚無耗材明細資料。</td></tr>`;
+      } else {
+        tbodyOv.innerHTML = brandStats
+          .map((b) => {
+            const pct = grandAmt > 0 ? ((b.totalAmount / grandAmt) * 100).toFixed(1) : "0.0";
+            return `
+            <tr class="hover:bg-slate-50">
+              <td class="px-4 py-2.5 font-bold text-slate-800">${escapeHtml(b.brand)}</td>
+              <td class="px-4 py-2.5 text-center">${b.itemCount}</td>
+              <td class="px-4 py-2.5 text-center">${b.totalQty}</td>
+              <td class="px-4 py-2.5 text-right font-semibold text-slate-900">${b.totalAmount.toLocaleString()}</td>
+              <td class="px-4 py-2.5 text-right">
+                <div class="flex items-center justify-end gap-2">
+                  <div class="w-16 bg-slate-200 h-1.5 rounded-full overflow-hidden">
+                    <div class="bg-blue-600 h-full" style="width: ${pct}%"></div>
+                  </div>
+                  <span class="text-xs font-semibold text-slate-600 w-11">${pct}%</span>
+                </div>
+              </td>
+            </tr>`;
+          })
+          .join("");
+
+        const detailHtml = [];
+        brandStats.forEach((b) => {
+          b.items.forEach((it, idx) => {
+            detailHtml.push(`
+              <tr class="hover:bg-slate-50">
+                <td class="px-4 py-2 font-bold text-slate-800">${idx === 0 ? escapeHtml(b.brand) : ""}</td>
+                <td class="px-4 py-2 text-slate-700">${escapeHtml(it.itemName)}</td>
+                <td class="px-4 py-2 text-center">${it.orders}</td>
+                <td class="px-4 py-2 text-center">${it.qty}</td>
+                <td class="px-4 py-2 text-right font-medium">${it.amount.toLocaleString()}</td>
+              </tr>`);
+          });
+          const orderSum = b.items.reduce((s, x) => s + x.orders, 0);
+          detailHtml.push(`
+            <tr class="bg-blue-50/80 font-bold text-blue-950">
+              <td class="px-4 py-2">${escapeHtml(b.brand)} 小計</td>
+              <td class="px-4 py-2 text-xs">共 ${b.itemCount} 項規格</td>
+              <td class="px-4 py-2 text-center">${orderSum}</td>
+              <td class="px-4 py-2 text-center">${b.totalQty}</td>
+              <td class="px-4 py-2 text-right">${b.totalAmount.toLocaleString()}</td>
+            </tr>`);
+        });
+        tbodyDet.innerHTML = detailHtml.join("");
+      }
+
+      document.getElementById("stat-ov-items").textContent = grandItems;
+      document.getElementById("stat-ov-qty").textContent = grandQty;
+      document.getElementById("stat-ov-amount").textContent = grandAmt.toLocaleString();
+      return brandStats;
+    }
+
+    function renderAll() {
+      updateSortUI();
+      renderClosedTable();
+      renderOpenTable();
+      renderOtherTable();
+      const brandStats = renderBrandStatsTables();
+
+      const closedTotal = state.closedRows.reduce((s, r) => s + (Number(r.amount) || 0), 0);
+      const otherTotal = state.otherRows.reduce((s, r) => s + (Number(r.amount) || 0), 0);
+      const otherQty = state.otherRows.reduce((s, r) => s + (Number(r.qty) || 0), 0);
+
+      document.getElementById("statClosedCount").textContent = `${state.closedRows.length} 筆`;
+      document.getElementById("statClosedAmount").textContent = closedTotal.toLocaleString();
+      document.getElementById("statOpenCount").textContent = state.openRows.length;
+      document.getElementById("statOtherCount").textContent = `${state.otherRows.length} 筆`;
+      document.getElementById("statOtherAmount").textContent = otherTotal.toLocaleString();
+      document.getElementById("statOtherQty").textContent = `總數 ${otherQty}`;
+      document.getElementById("statBrandCount").textContent = brandStats.length;
+
+      document.getElementById("tabCount-closed").textContent = state.closedRows.length;
+      document.getElementById("tabCount-open").textContent = state.openRows.length;
+      document.getElementById("tabCount-other").textContent = state.otherRows.length;
+    }
+
+    // =========================================================================
+    // 6. 表格列增刪改與「未結案轉已修復完成」操作
+    // =========================================================================
+    function updateClosedField(idx, field, val) {
+      state.closedRows[idx][field] = val;
+      if (field === "date") sortRowsByDate(state.closedRows, state.closedSortOrder);
+      renderAll();
+    }
+    function deleteClosedRow(idx) {
+      state.closedRows.splice(idx, 1);
+      renderAll();
+    }
+    function addClosedRow() {
+      const adYear = state.rocYear + 1911;
+      state.closedRows.push({
+        date: `${adYear}/${state.rocMonth}/1`,
+        brand: "",
+        model: "",
+        customer: "",
+        phone: "",
+        contact: "",
+        issue: "",
+        note: "",
+        amount: 0,
+      });
+      sortRowsByDate(state.closedRows, state.closedSortOrder);
+      renderAll();
+    }
+
+    function updateOpenField(idx, field, val) {
+      state.openRows[idx][field] = val;
+    }
+    function deleteOpenRow(idx) {
+      state.openRows.splice(idx, 1);
+      renderAll();
+    }
+    function addOpenRow() {
+      const adYear = state.rocYear + 1911;
+      state.openRows.push({
+        date: `${adYear}/${state.rocMonth}/1`,
+        brand: "",
+        model: "",
+        customer: "",
+        phone: "",
+        contact: "",
+        issue: "",
+        note: "",
+      });
+      renderAll();
+    }
+
+    function convertOpenToClosed(idx) {
+      const item = state.openRows[idx];
+      if (!item) return;
+      state.openRows.splice(idx, 1);
+      const updatedIssue = item.issue
+        ? item.issue.replace(/待.*?(維修|到貨)/g, "").trim() + "（已修復完成）"
+        : "已修復完成";
+      state.closedRows.push({
+        date: item.date,
+        brand: item.brand,
+        model: item.model,
+        customer: item.customer,
+        phone: item.phone,
+        contact: item.contact,
+        issue: updatedIssue.replace(/^（/, ""),
+        note: item.note || "已修復完成",
+        amount: 0,
+      });
+      sortRowsByDate(state.closedRows, state.closedSortOrder);
+      renderAll();
+      showToast(`已將「${item.customer} ${item.model}」轉入維修結案表`, "success");
+    }
+
+    function updateOtherField(idx, field, val) {
+      state.otherRows[idx][field] = val;
+      if (field === "date") sortRowsByDate(state.otherRows, state.otherSortOrder);
+      // 若直接修改了列上的廠牌/型號/數量/金額，同步更新拆解統計結構
+      state.otherRows[idx].items = [
+        {
+          brand: normalizeBrand(state.otherRows[idx].brand),
+          code: state.otherRows[idx].model || "未命名耗材",
+          qty: Number(state.otherRows[idx].qty) || 1,
+          amount: Number(state.otherRows[idx].amount) || 0,
+        },
+      ];
+      renderAll();
+    }
+    function deleteOtherRow(idx) {
+      state.otherRows.splice(idx, 1);
+      renderAll();
+    }
+    function addOtherRow() {
+      const adYear = state.rocYear + 1911;
+      state.otherRows.push({
+        date: `${adYear}/${state.rocMonth}/1`,
+        brand: "",
+        model: "",
+        qty: 1,
+        amount: 0,
+        customer: "",
+        phone: "",
+        contact: "",
+        note: "未稅",
+        items: [],
+      });
+      sortRowsByDate(state.otherRows, state.otherSortOrder);
+      renderAll();
+    }
+
+    function resetAllData() {
+      state.closedRows = [];
+      state.openRows = [];
+      state.otherRows = [];
+      state.logsStep1 = [];
+      state.logsStep2 = [];
+      state.logsStep3 = [];
+      document.getElementById("badgeStep1").textContent = "尚未匯入（可選填）";
+      document.getElementById("badgeStep1").className = "text-xs font-medium text-slate-400";
+      document.getElementById("badgeStep2").textContent = "已匯入 0 份";
+      document.getElementById("badgeStep2").className = "text-xs font-medium text-slate-400";
+      document.getElementById("badgeStep3").textContent = "已匯入 0 份";
+      document.getElementById("badgeStep3").className = "text-xs font-medium text-slate-400";
+      renderUploadLog("fileList1", []);
+      renderUploadLog("fileList2", []);
+      renderUploadLog("fileList3", []);
+      renderAll();
+      showToast("已清空全部資料，可重新分批上傳", "info");
+    }
+
+    // =========================================================================
+    // 7. 一鍵匯出完整 4 工作表 Excel 月報表 (xlsx-js-style 完整樣式還原)
+    // =========================================================================
+    function buildExcelStyles() {
+      const thinBorder = {
+        top: { style: "thin", color: { rgb: "000000" } },
+        bottom: { style: "thin", color: { rgb: "000000" } },
+        left: { style: "thin", color: { rgb: "000000" } },
+        right: { style: "thin", color: { rgb: "000000" } },
+      };
+      const softBorder = {
+        top: { style: "thin", color: { rgb: "BFBFBF" } },
+        bottom: { style: "thin", color: { rgb: "BFBFBF" } },
+        left: { style: "thin", color: { rgb: "BFBFBF" } },
+        right: { style: "thin", color: { rgb: "BFBFBF" } },
+      };
+
+      return {
+        thinBorder,
+        softBorder,
+        titleLeft: {
+          font: { name: "微軟正黑體", sz: 24, bold: true, color: { rgb: "000000" } },
+          alignment: { horizontal: "left", vertical: "center" },
+        },
+        titleCenter: {
+          font: { name: "微軟正黑體", sz: 24, bold: true, color: { rgb: "000000" } },
+          alignment: { horizontal: "center", vertical: "center" },
+        },
+        handler: {
+          font: { name: "微軟正黑體", sz: 12, bold: false, color: { rgb: "000000" } },
+          alignment: { horizontal: "right", vertical: "bottom" },
+        },
+        tblHeader: {
+          font: { name: "微軟正黑體", sz: 12, bold: true, color: { rgb: "000000" } },
+          alignment: { horizontal: "center", vertical: "center", wrapText: true },
+          fill: { fgColor: { rgb: "F2F2F2" } },
+          border: thinBorder,
+        },
+        bodyCenter: {
+          font: { name: "微軟正黑體", sz: 12, color: { rgb: "000000" } },
+          alignment: { horizontal: "center", vertical: "center", wrapText: true },
+          border: thinBorder,
+        },
+        bodyLeft: {
+          font: { name: "微軟正黑體", sz: 12, color: { rgb: "000000" } },
+          alignment: { horizontal: "left", vertical: "center", wrapText: true },
+          border: thinBorder,
+        },
+        bodyNote: {
+          font: { name: "微軟正黑體", sz: 11, color: { rgb: "000000" } },
+          alignment: { horizontal: "left", vertical: "center", wrapText: true },
+          border: thinBorder,
+        },
+        bodyNum: {
+          font: { name: "微軟正黑體", sz: 12, color: { rgb: "000000" } },
+          alignment: { horizontal: "right", vertical: "center" },
+          numFmt: "#,##0",
+          border: thinBorder,
+        },
+        totalLabel: {
+          font: { name: "微軟正黑體", sz: 12, bold: true, color: { rgb: "000000" } },
+          alignment: { horizontal: "center", vertical: "center" },
+          fill: { fgColor: { rgb: "F9FAFB" } },
+          border: thinBorder,
+        },
+        totalNum: {
+          font: { name: "微軟正黑體", sz: 12, bold: true, color: { rgb: "000000" } },
+          alignment: { horizontal: "right", vertical: "center" },
+          numFmt: "#,##0",
+          fill: { fgColor: { rgb: "F9FAFB" } },
+          border: thinBorder,
+        },
+        statSecTitle: {
+          font: { name: "微軟正黑體", sz: 13, bold: true, color: { rgb: "1F4E78" } },
+          alignment: { horizontal: "left", vertical: "center" },
+        },
+        statBlueHdr: {
+          font: { name: "微軟正黑體", sz: 12, bold: true, color: { rgb: "FFFFFF" } },
+          alignment: { horizontal: "center", vertical: "center" },
+          fill: { fgColor: { rgb: "2F5597" } },
+          border: softBorder,
+        },
+        statSubRow: {
+          font: { name: "微軟正黑體", sz: 12, bold: true, color: { rgb: "000000" } },
+          alignment: { horizontal: "center", vertical: "center" },
+          fill: { fgColor: { rgb: "D9E1F2" } },
+          border: softBorder,
+        },
+        statSubRowLeft: {
+          font: { name: "微軟正黑體", sz: 11, bold: true, color: { rgb: "000000" } },
+          alignment: { horizontal: "left", vertical: "center" },
+          fill: { fgColor: { rgb: "D9E1F2" } },
+          border: softBorder,
+        },
+        statSubRowNum: {
+          font: { name: "微軟正黑體", sz: 12, bold: true, color: { rgb: "000000" } },
+          alignment: { horizontal: "right", vertical: "center" },
+          numFmt: "#,##0",
+          fill: { fgColor: { rgb: "D9E1F2" } },
+          border: softBorder,
+        },
+        statTotalRow: {
+          font: { name: "微軟正黑體", sz: 12, bold: true, color: { rgb: "000000" } },
+          alignment: { horizontal: "center", vertical: "center" },
+          fill: { fgColor: { rgb: "F2F2F2" } },
+          border: softBorder,
+        },
+        statTotalNum: {
+          font: { name: "微軟正黑體", sz: 12, bold: true, color: { rgb: "000000" } },
+          alignment: { horizontal: "right", vertical: "center" },
+          numFmt: "#,##0",
+          fill: { fgColor: { rgb: "F2F2F2" } },
+          border: softBorder,
+        },
+      };
+    }
+
+    function setStyledCell(ws, r, c, value, style, typeOverride = null, formula = null) {
+      const ref = getReaderXLSX().utils.encode_cell({ r, c });
+      const cell = { v: value, s: style };
+      if (formula) cell.f = formula;
+      if (typeOverride) {
+        cell.t = typeOverride;
+      } else if (typeof value === "number") {
+        cell.t = "n";
+      } else {
+        cell.t = "s";
+      }
+      ws[ref] = cell;
+    }
+
+    function exportExcelReport() {
+      const xlsLib = getStylerXLSX();
+      if (!xlsLib) {
+        showToast("Excel 匯出引擎尚未載入，請檢查網路連線後重試", "error");
+        return;
+      }
+
+      const yr = state.rocYear;
+      const mo = state.rocMonth;
+      const handler = document.getElementById("handlerName").value.trim() || "高雄  張泰瑋";
+      const st = buildExcelStyles();
+
+      const wb = xlsLib.utils.book_new();
+
+      // =======================================================================
+      // 工作表 1：結案（科協儀器115年XX月維修結案紀錄表）
+      // =======================================================================
+      const wsClosed = {};
+      const closedRowCount = state.closedRows.length;
+      const closedTotalRowIdx = 2 + closedRowCount;
+
+      setStyledCell(wsClosed, 0, 1, `科協儀器${yr}年${mo}月維修結案紀錄表`, st.titleLeft);
+      setStyledCell(wsClosed, 0, 9, handler, st.handler);
+
+      const closedHeaders = ["日期", "廠牌", "型號", "客戶名稱", "電話", "連絡人", "故障情況", "", "備註", "金額"];
+      closedHeaders.forEach((h, cIdx) => setStyledCell(wsClosed, 1, cIdx, h, st.tblHeader));
+
+      state.closedRows.forEach((r, idx) => {
+        const rowIdx = 2 + idx;
+        setStyledCell(wsClosed, rowIdx, 0, r.date, st.bodyCenter);
+        setStyledCell(wsClosed, rowIdx, 1, r.brand, st.bodyCenter);
+        setStyledCell(wsClosed, rowIdx, 2, r.model, st.bodyCenter);
+        setStyledCell(wsClosed, rowIdx, 3, r.customer, st.bodyCenter);
+        setStyledCell(wsClosed, rowIdx, 4, String(r.phone || ""), st.bodyCenter, "s");
+        setStyledCell(wsClosed, rowIdx, 5, r.contact, st.bodyCenter);
+        setStyledCell(wsClosed, rowIdx, 6, r.issue, st.bodyLeft);
+        setStyledCell(wsClosed, rowIdx, 7, "", st.bodyLeft);
+        setStyledCell(wsClosed, rowIdx, 8, r.note, st.bodyNote);
+        setStyledCell(
+          wsClosed,
+          rowIdx,
+          9,
+          r.amount ? Number(r.amount) : "",
+          r.amount ? st.bodyNum : st.bodyCenter
+        );
+      });
+
+      const closedTotal = state.closedRows.reduce((s, r) => s + (Number(r.amount) || 0), 0);
+      for (let c = 0; c < 8; c++) setStyledCell(wsClosed, closedTotalRowIdx, c, "", st.totalLabel);
+      setStyledCell(wsClosed, closedTotalRowIdx, 8, "合計", st.totalLabel);
+      setStyledCell(
+        wsClosed,
+        closedTotalRowIdx,
+        9,
+        closedTotal,
+        st.totalNum,
+        "n",
+        closedRowCount > 0 ? `SUM(J3:J${closedTotalRowIdx})` : null
+      );
+
+      const closedMerges = [
+        { s: { r: 0, c: 1 }, e: { r: 0, c: 7 } },
+        { s: { r: 1, c: 6 }, e: { r: 1, c: 7 } },
+      ];
+      for (let idx = 0; idx < closedRowCount; idx++) {
+        closedMerges.push({ s: { r: 2 + idx, c: 6 }, e: { r: 2 + idx, c: 7 } });
+      }
+      wsClosed["!merges"] = closedMerges;
+      wsClosed["!ref"] = xlsLib.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: closedTotalRowIdx, c: 9 } });
+      wsClosed["!cols"] = [
+        { wch: 13 }, { wch: 14 }, { wch: 16 }, { wch: 15 }, { wch: 17 },
+        { wch: 11 }, { wch: 24 }, { wch: 10 }, { wch: 24 }, { wch: 13 },
+      ];
+      wsClosed["!rows"] = [
+        { hpt: 34 },
+        { hpt: 26 },
+        ...Array.from({ length: closedRowCount }, () => ({ hpt: 28 })),
+        { hpt: 26 },
+      ];
+      wsClosed["!pageSetup"] = { orientation: "landscape", fitToWidth: 1, fitToHeight: 0 };
+      xlsLib.utils.book_append_sheet(wb, wsClosed, "結案");
+
+      // =======================================================================
+      // 工作表 2：未結案（科協儀器115年XX月維修未結案紀錄表）
+      // =======================================================================
+      const wsOpen = {};
+      const openRowCount = state.openRows.length;
+
+      setStyledCell(wsOpen, 0, 0, `科協儀器${yr}年${mo}月維修未結案紀錄表`, st.titleCenter);
+      setStyledCell(wsOpen, 0, 8, handler, st.handler);
+
+      const openHeaders = ["日期", "廠牌", "型號", "客戶名稱", "電話", "連絡人", "故障情況", "", "備註"];
+      openHeaders.forEach((h, cIdx) => setStyledCell(wsOpen, 1, cIdx, h, st.tblHeader));
+
+      state.openRows.forEach((r, idx) => {
+        const rowIdx = 2 + idx;
+        setStyledCell(wsOpen, rowIdx, 0, r.date, st.bodyCenter);
+        setStyledCell(wsOpen, rowIdx, 1, r.brand, st.bodyCenter);
+        setStyledCell(wsOpen, rowIdx, 2, r.model, st.bodyCenter);
+        setStyledCell(wsOpen, rowIdx, 3, r.customer, st.bodyCenter);
+        setStyledCell(wsOpen, rowIdx, 4, String(r.phone || ""), st.bodyCenter, "s");
+        setStyledCell(wsOpen, rowIdx, 5, r.contact, st.bodyCenter);
+        setStyledCell(wsOpen, rowIdx, 6, r.issue, st.bodyLeft);
+        setStyledCell(wsOpen, rowIdx, 7, "", st.bodyLeft);
+        setStyledCell(wsOpen, rowIdx, 8, r.note, st.bodyNote);
+      });
+
+      const openMerges = [
+        { s: { r: 0, c: 0 }, e: { r: 0, c: 6 } },
+        { s: { r: 1, c: 6 }, e: { r: 1, c: 7 } },
+      ];
+      for (let idx = 0; idx < openRowCount; idx++) {
+        openMerges.push({ s: { r: 2 + idx, c: 6 }, e: { r: 2 + idx, c: 7 } });
+      }
+      wsOpen["!merges"] = openMerges;
+      wsOpen["!ref"] = xlsLib.utils.encode_range({
+        s: { r: 0, c: 0 },
+        e: { r: Math.max(2, 1 + openRowCount), c: 8 },
+      });
+      wsOpen["!cols"] = [
+        { wch: 13 }, { wch: 14 }, { wch: 16 }, { wch: 16 }, { wch: 17 },
+        { wch: 11 }, { wch: 24 }, { wch: 10 }, { wch: 22 },
+      ];
+      wsOpen["!rows"] = [
+        { hpt: 34 },
+        { hpt: 26 },
+        ...Array.from({ length: openRowCount }, () => ({ hpt: 28 })),
+      ];
+      wsOpen["!pageSetup"] = { orientation: "landscape", fitToWidth: 1, fitToHeight: 0 };
+      xlsLib.utils.book_append_sheet(wb, wsOpen, "未結案");
+
+      // =======================================================================
+      // 工作表 3：其它（科協儀器115年XX月其它收入記錄表）
+      // =======================================================================
+      const wsOther = {};
+      const otherRowCount = state.otherRows.length;
+      const otherTotalRowIdx = 2 + otherRowCount;
+
+      setStyledCell(wsOther, 0, 0, `科協儀器${yr}年${mo}月其它收入記錄表`, st.titleCenter);
+      setStyledCell(wsOther, 0, 8, handler, st.handler);
+
+      const otherHeaders = ["訂購日期", "廠牌", "型號", "數量", "總價", "客戶名稱", "電話", "連絡人", "備註"];
+      otherHeaders.forEach((h, cIdx) => setStyledCell(wsOther, 1, cIdx, h, st.tblHeader));
+
+      state.otherRows.forEach((r, idx) => {
+        const rowIdx = 2 + idx;
+        setStyledCell(wsOther, rowIdx, 0, r.date, st.bodyCenter);
+        setStyledCell(wsOther, rowIdx, 1, r.brand, st.bodyCenter);
+        setStyledCell(wsOther, rowIdx, 2, r.model, st.bodyLeft);
+        setStyledCell(wsOther, rowIdx, 3, Number(r.qty) || 0, st.bodyCenter);
+        setStyledCell(wsOther, rowIdx, 4, Number(r.amount) || 0, st.bodyNum);
+        setStyledCell(wsOther, rowIdx, 5, r.customer, st.bodyCenter);
+        setStyledCell(wsOther, rowIdx, 6, String(r.phone || ""), st.bodyCenter, "s");
+        setStyledCell(wsOther, rowIdx, 7, r.contact, st.bodyCenter);
+        setStyledCell(wsOther, rowIdx, 8, r.note, st.bodyCenter);
+      });
+
+      const otherQtySum = state.otherRows.reduce((s, r) => s + (Number(r.qty) || 0), 0);
+      const otherAmtSum = state.otherRows.reduce((s, r) => s + (Number(r.amount) || 0), 0);
+
+      setStyledCell(wsOther, otherTotalRowIdx, 0, "", st.totalLabel);
+      setStyledCell(wsOther, otherTotalRowIdx, 1, "", st.totalLabel);
+      setStyledCell(wsOther, otherTotalRowIdx, 2, "合計", st.totalLabel);
+      setStyledCell(
+        wsOther,
+        otherTotalRowIdx,
+        3,
+        otherQtySum,
+        st.totalLabel,
+        "n",
+        otherRowCount > 0 ? `SUM(D3:D${otherTotalRowIdx})` : null
+      );
+      setStyledCell(
+        wsOther,
+        otherTotalRowIdx,
+        4,
+        otherAmtSum,
+        st.totalNum,
+        "n",
+        otherRowCount > 0 ? `SUM(E3:E${otherTotalRowIdx})` : null
+      );
+      for (let c = 5; c <= 8; c++) setStyledCell(wsOther, otherTotalRowIdx, c, "", st.totalLabel);
+
+      wsOther["!merges"] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: 6 } }];
+      wsOther["!ref"] = xlsLib.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: otherTotalRowIdx, c: 8 } });
+      wsOther["!cols"] = [
+        { wch: 13 }, { wch: 16 }, { wch: 36 }, { wch: 9 }, { wch: 13 },
+        { wch: 14 }, { wch: 17 }, { wch: 11 }, { wch: 12 },
+      ];
+      wsOther["!rows"] = [
+        { hpt: 34 },
+        { hpt: 26 },
+        ...Array.from({ length: otherRowCount }, () => ({ hpt: 26 })),
+        { hpt: 26 },
+      ];
+      wsOther["!pageSetup"] = { orientation: "landscape", fitToWidth: 1, fitToHeight: 0 };
+      xlsLib.utils.book_append_sheet(wb, wsOther, "其它");
+
+      // =======================================================================
+      // 工作表 4：耗材廠牌統計（科協儀器 115年XX月 耗材廠牌分類統計表）
+      // =======================================================================
+      const wsStats = {};
+      const brandStats = computeBrandStatistics();
+      const grandBrandAmt = brandStats.reduce((s, b) => s + b.totalAmount, 0);
+      const grandBrandQty = brandStats.reduce((s, b) => s + b.totalQty, 0);
+      const grandItemCnt = brandStats.reduce((s, b) => s + b.itemCount, 0);
+
+      setStyledCell(wsStats, 0, 0, `科協儀器 ${yr}年${mo}月 耗材廠牌分類統計表`, st.titleCenter);
+
+      setStyledCell(wsStats, 2, 0, "一、各廠牌耗材銷售總覽", st.statSecTitle);
+      const statHeadersA = ["廠牌", "品項種類數", "總數量", "總金額", "金額佔比"];
+      statHeadersA.forEach((h, cIdx) => setStyledCell(wsStats, 3, cIdx, h, st.statBlueHdr));
+
+      let curR = 4;
+      const bodySoftCenter = { ...st.bodyCenter, border: st.softBorder };
+      const bodySoftLeft = { ...st.bodyLeft, border: st.softBorder };
+      const bodySoftNum = { ...st.bodyNum, border: st.softBorder };
+      const bodySoftPct = {
+        font: { name: "微軟正黑體", sz: 12, color: { rgb: "000000" } },
+        alignment: { horizontal: "right", vertical: "center" },
+        border: st.softBorder,
+      };
+
+      brandStats.forEach((b) => {
+        const pct = grandBrandAmt > 0 ? `${((b.totalAmount / grandBrandAmt) * 100).toFixed(1)}%` : "0.0%";
+        setStyledCell(wsStats, curR, 0, b.brand, bodySoftCenter);
+        setStyledCell(wsStats, curR, 1, b.itemCount, bodySoftCenter);
+        setStyledCell(wsStats, curR, 2, b.totalQty, bodySoftCenter);
+        setStyledCell(wsStats, curR, 3, b.totalAmount, bodySoftNum);
+        setStyledCell(wsStats, curR, 4, pct, bodySoftPct);
+        curR++;
+      });
+
+      setStyledCell(wsStats, curR, 0, "總計", st.statTotalRow);
+      setStyledCell(wsStats, curR, 1, grandItemCnt, st.statTotalRow);
+      setStyledCell(wsStats, curR, 2, grandBrandQty, st.statTotalRow);
+      setStyledCell(wsStats, curR, 3, grandBrandAmt, st.statTotalNum);
+      setStyledCell(wsStats, curR, 4, "100.0%", {
+        ...st.statTotalRow,
+        alignment: { horizontal: "right", vertical: "center" },
+      });
+
+      curR += 2;
+      setStyledCell(wsStats, curR, 0, "二、各廠牌項目與金額明細", st.statSecTitle);
+      curR++;
+
+      const statHeadersB = ["廠牌", "項目／型號規格", "訂購次數", "數量小計", "金額小計"];
+      statHeadersB.forEach((h, cIdx) => setStyledCell(wsStats, curR, cIdx, h, st.statBlueHdr));
+      curR++;
+
+      brandStats.forEach((b) => {
+        b.items.forEach((it, idx) => {
+          setStyledCell(wsStats, curR, 0, idx === 0 ? b.brand : "", bodySoftCenter);
+          setStyledCell(wsStats, curR, 1, it.itemName, bodySoftLeft);
+          setStyledCell(wsStats, curR, 2, it.orders, bodySoftCenter);
+          setStyledCell(wsStats, curR, 3, it.qty, bodySoftCenter);
+          setStyledCell(wsStats, curR, 4, it.amount, bodySoftNum);
+          curR++;
+        });
+        setStyledCell(wsStats, curR, 0, `${b.brand} 小計`, st.statSubRow);
+        setStyledCell(wsStats, curR, 1, `共 ${b.itemCount} 項`, st.statSubRowLeft);
+        setStyledCell(
+          wsStats,
+          curR,
+          2,
+          b.items.reduce((s, x) => s + x.orders, 0),
+          st.statSubRow
+        );
+        setStyledCell(wsStats, curR, 3, b.totalQty, st.statSubRow);
+        setStyledCell(wsStats, curR, 4, b.totalAmount, st.statSubRowNum);
+        curR++;
+      });
+
+      wsStats["!merges"] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: 4 } }];
+      wsStats["!ref"] = xlsLib.utils.encode_range({
+        s: { r: 0, c: 0 },
+        e: { r: Math.max(curR - 1, 5), c: 4 },
+      });
+      wsStats["!cols"] = [{ wch: 18 }, { wch: 38 }, { wch: 14 }, { wch: 14 }, { wch: 16 }];
+      const statRowHeights = [{ hpt: 34 }];
+      for (let i = 1; i < curR; i++) statRowHeights.push({ hpt: 24 });
+      wsStats["!rows"] = statRowHeights;
+      wsStats["!pageSetup"] = { orientation: "landscape", fitToWidth: 1, fitToHeight: 0 };
+      xlsLib.utils.book_append_sheet(wb, wsStats, "耗材廠牌統計");
+
+      const outFileName = `KB${yr}_${mo}_維修月報表.xlsx`;
+      xlsLib.writeFile(wb, outFileName);
+      showToast(`已成功匯出並下載（含微軟正黑體 24pt 標題與原表排版）：${outFileName}`, "success");
+    }
+
+    // =========================================================================
+    // 8. 拖曳視覺回饋與初始化
+    // =========================================================================
+    function setupDragHighlight(zoneId) {
+      const zone = document.getElementById(zoneId);
+      if (!zone) return;
+      ["dragenter", "dragover"].forEach((ev) => {
+        zone.addEventListener(ev, () => {
+          zone.classList.add("border-blue-500", "bg-blue-50/70");
+        });
+      });
+      ["dragleave", "drop"].forEach((ev) => {
+        zone.addEventListener(ev, () => {
+          zone.classList.remove("border-blue-500", "bg-blue-50/70");
+        });
+      });
+    }
+
+    window.addEventListener("DOMContentLoaded", () => {
+      updateEngineStatus();
+      setTimeout(updateEngineStatus, 1000);
+      setupDragHighlight("dropZone1");
+      setupDragHighlight("dropZone2");
+      setupDragHighlight("dropZone3");
+      updateMeta();
+      renderAll();
+    });
+  </script>
+</body>
+</html>

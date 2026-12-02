@@ -4,48 +4,11 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>科協儀器 維修月報表互動式整理與統計系統</title>
-  <!-- 載入 Tailwind CSS 與 Google Fonts (Noto Sans TC / Inter) -->
+  <!-- Tailwind CSS 與字型 -->
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet" />
-
-  <!-- 載入標準 SheetJS 讀取引擎（專責 100% 穩定讀取舊版 .xls BIFF8 與新版 .xlsx），附多備援 CDN -->
-  <script
-    src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"
-    onerror="this.onerror=null;this.src='https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js';"
-  ></script>
-  <script>
-    // 備援檢查：若前兩組 CDN 未載入，動態掛載 unpkg 備援
-    window.addEventListener('DOMContentLoaded', function () {
-      if (typeof window.XLSX === 'undefined') {
-        var s = document.createElement('script');
-        s.src = 'https://unpkg.com/xlsx@0.18.5/dist/xlsx.full.min.js';
-        s.onload = function () {
-          window.XLSX_READER = window.XLSX;
-          updateEngineStatus();
-        };
-        document.head.appendChild(s);
-      } else {
-        window.XLSX_READER = window.XLSX;
-      }
-    });
-  </script>
-
-  <!-- 獨立載入 xlsx-js-style 專責匯出完整微軟正黑體、框線與底色樣式（保留原 window.XLSX 讀取器不受覆蓋） -->
-  <script>
-    window.__captureRawXLSX = function () {
-      if (window.XLSX && !window.XLSX_READER) {
-        window.XLSX_READER = window.XLSX;
-      }
-    };
-    window.__captureRawXLSX();
-  </script>
-  <script
-    src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"
-    onload="window.XLSX_STYLER = window.XLSX; if(window.XLSX_READER){ window.XLSX = window.XLSX_READER; }"
-    onerror="this.onerror=null;this.src='https://unpkg.com/xlsx-js-style@1.2.0/dist/xlsx.bundle.js';"
-  ></script>
 
   <style>
     body {
@@ -71,7 +34,7 @@
       background-color: #ffffff;
       box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.15);
     }
-    /* 全區覆蓋式原生檔案選擇器，確保 iframe 與各瀏覽器皆可原生點擊與拖放 */
+    /* 全區覆蓋式原生檔案選擇器，確保本機與 iframe 預覽皆可點擊與拖曳 */
     .file-overlay-input {
       position: absolute;
       inset: 0;
@@ -111,12 +74,12 @@
         <div>
           <div class="flex flex-wrap items-center gap-2">
             <h1 class="text-lg sm:text-xl font-bold tracking-tight">科協儀器｜維修月報表互動整理與統計系統</h1>
-            <span id="engineStatusBadge" class="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-slate-800 text-amber-300 border border-slate-700">
+            <span id="engineStatusBadge" class="inline-flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-slate-800 text-amber-300 border border-slate-700">
               <span class="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse"></span>
-              正在檢查 Excel 解析引擎...
+              正在載入 Excel 雙引擎...
             </span>
           </div>
-          <p class="text-xs text-slate-300">純瀏覽器本機運算（資料不上傳雲端）‧ 支援 .xls / .xlsx 分批匯入與一鍵產表</p>
+          <p class="text-xs text-slate-300">純瀏覽器本機運算（資料不上傳雲端）‧ 支援舊版 .xls 與新版 .xlsx 分批匯入與一鍵產表</p>
         </div>
       </div>
 
@@ -152,13 +115,17 @@
           <input id="handlerName" type="text" value="高雄  張泰瑋"
             class="w-28 bg-slate-900 text-white text-sm rounded border border-slate-600 px-2 py-0.5 focus:outline-none focus:border-blue-400" />
         </div>
+        <label class="flex items-center gap-1.5 bg-slate-800 rounded-lg px-2.5 py-1.5 border border-slate-700 text-xs text-slate-200 cursor-pointer select-none">
+          <input id="includeBrandStatSheet" type="checkbox" checked class="rounded border-slate-500 text-blue-500 focus:ring-0" />
+          <span>含「耗材廠牌統計」分頁</span>
+        </label>
 
         <button onclick="exportExcelReport()"
           class="bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white font-semibold text-sm px-4 py-2 rounded-lg shadow-md transition flex items-center gap-2 cursor-pointer">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
           </svg>
-          <span id="downloadBtnText">下載 Excel 月報表 (KB115_11_維修月報表.xlsx)</span>
+          <span id="downloadBtnText">下載正式格式 Excel (KB115_11_維修月報表.xlsx)</span>
         </button>
       </div>
     </div>
@@ -172,10 +139,10 @@
 
     <!-- 步驟 1 ~ 3：分三次上傳區塊 -->
     <section aria-label="分三批上傳單據區">
-      <div class="flex items-center justify-between mb-3">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
         <h2 class="text-base font-bold text-slate-800 flex items-center gap-2">
           <span class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-blue-600 text-white text-xs font-bold">1</span>
-          分批上傳原始單據（支援點擊選檔或直接拖曳多個檔案）
+          分批上傳原始單據（支援點擊框選、按鈕選檔或直接拖曳多個檔案）
         </h2>
         <button onclick="resetAllData()" class="text-xs text-slate-500 hover:text-rose-600 underline transition cursor-pointer">
           清空全部資料重新開始
@@ -193,7 +160,7 @@
               <span id="badgeStep1" class="text-xs font-medium text-slate-400">尚未匯入（可選填）</span>
             </div>
             <h3 class="font-bold text-slate-800 text-sm mb-1">上月維修月報表（延續未結案）</h3>
-            <p class="text-xs text-slate-500 mb-3">讀取「未結案」工作表清單，帶入本月追蹤與轉結案比對。</p>
+            <p class="text-xs text-slate-500 mb-3">自動偵測上月民國年月並帶入「未結案」清單進行追蹤與核銷比對。</p>
 
             <div id="dropZone1"
               class="relative flex flex-col items-center justify-center border-2 border-dashed border-slate-300 hover:border-indigo-500 hover:bg-indigo-50/40 rounded-lg p-4 transition text-center">
@@ -208,6 +175,7 @@
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
               </svg>
               <span class="text-xs font-semibold text-slate-700 pointer-events-none">點擊或拖曳上月報表 (.xlsx / .xls)</span>
+              <span class="mt-2 inline-block px-3 py-1 rounded-md bg-indigo-600 text-white text-[11px] font-semibold pointer-events-none">選擇檔案</span>
             </div>
           </div>
           <div id="fileList1" class="mt-3 space-y-1 max-h-28 overflow-y-auto text-xs"></div>
@@ -239,6 +207,7 @@
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
               </svg>
               <span class="text-xs font-semibold text-slate-700 pointer-events-none">可一次多選耗材通知單 (.xls / .xlsx)</span>
+              <span class="mt-2 inline-block px-3 py-1 rounded-md bg-blue-600 text-white text-[11px] font-semibold pointer-events-none">多選耗材檔案</span>
             </div>
           </div>
           <div id="fileList2" class="mt-3 space-y-1 max-h-28 overflow-y-auto text-xs"></div>
@@ -271,6 +240,7 @@
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
               </svg>
               <span class="text-xs font-semibold text-slate-700 pointer-events-none">可一次多選維修通知單 (.xls / .xlsx)</span>
+              <span class="mt-2 inline-block px-3 py-1 rounded-md bg-amber-600 text-white text-[11px] font-semibold pointer-events-none">多選維修檔案</span>
             </div>
           </div>
           <div id="fileList3" class="mt-3 space-y-1 max-h-28 overflow-y-auto text-xs"></div>
@@ -376,7 +346,7 @@
                   class="px-3 py-2.5 text-left w-32 cursor-pointer hover:bg-slate-200/80 select-none transition"
                   title="點擊切換時間正序／倒序">
                   <div class="flex items-center gap-1">
-                    <span>日期</span>
+                    <span>叫修日期</span>
                     <span id="thSortBadge-closed" class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-blue-100 text-blue-700">↑</span>
                   </div>
                 </th>
@@ -420,7 +390,7 @@
           <table class="min-w-full divide-y divide-slate-200 text-sm">
             <thead class="bg-slate-100 text-slate-700 text-xs uppercase">
               <tr>
-                <th class="px-3 py-2.5 text-left w-28">日期</th>
+                <th class="px-3 py-2.5 text-left w-28">叫修日期</th>
                 <th class="px-3 py-2.5 text-left w-28">廠牌</th>
                 <th class="px-3 py-2.5 text-left w-32">型號</th>
                 <th class="px-3 py-2.5 text-left w-28">客戶名稱</th>
@@ -506,7 +476,7 @@
             <p class="text-xs text-slate-500">系統自動將同張單據內的不同廠牌與品項拆解加總，依廠牌總金額由高至低排列。</p>
           </div>
           <span class="text-xs bg-blue-50 text-blue-700 font-semibold px-3 py-1.5 rounded-lg border border-blue-200">
-            此統計表將同步匯出至 Excel「耗材廠牌統計」工作表
+            勾選頂部選項即可一併匯出至 Excel「耗材廠牌統計」工作表
           </span>
         </div>
 
@@ -569,16 +539,16 @@
 
   <script>
     // =========================================================================
-    // 1. 全域狀態與客戶／廠牌標準化對照表
+    // 1. 全域應用程式狀態與標準化對照表
     // =========================================================================
     const state = {
       rocYear: 115,
       rocMonth: 11,
-      closedRows: [], // { date, brand, model, customer, phone, contact, issue, note, amount }
-      openRows: [],   // { date, brand, model, customer, phone, contact, issue, note }
-      otherRows: [],  // { date, brand, model, qty, amount, customer, phone, contact, note, items: [{brand, code, qty, amount}] }
-      closedSortOrder: "asc", // 'asc' (舊→新) | 'desc' (新→舊)
-      otherSortOrder: "asc",  // 'asc' (舊→新) | 'desc' (新→舊)
+      closedRows: [],
+      openRows: [],
+      otherRows: [],
+      closedSortOrder: "asc",
+      otherSortOrder: "asc",
       logsStep1: [],
       logsStep2: [],
       logsStep3: [],
@@ -598,27 +568,97 @@
     };
 
     const BRAND_ALIAS = {
-      TOADKK: "TOA-DKK",
+      "TOADKK": "TOA-DKK",
       "TOA-DKK": "TOA-DKK",
-      LICOR: "LI-COR",
+      "LICOR": "LI-COR",
       "LI-COR": "LI-COR",
-      GOOGLE: "Google",
-      FELIX: "FELIX",
-      YAMATO: "YAMATO",
-      SUNTEX: "SUNTEX",
+      "GOOGLE": "Google",
+      "FELIX": "FELIX",
+      "YAMATO": "YAMATO",
+      "SUNTEX": "SUNTEX",
     };
 
     const TITLE_SUFFIXES = ["教授", "博士", "老師", "處長", "主任", "先生", "小姐"];
 
     // =========================================================================
-    // 2. Excel 引擎狀態與提示通知
+    // 2. 雙引擎隔離非同步載入器 (XLSX_READER 專責讀取 .xls/.xlsx；XLSX_STYLER 專責匯出樣式)
     // =========================================================================
+    window.XLSX_READER = null;
+    window.XLSX_STYLER = null;
+    let librariesPromise = null;
+
+    function loadExternalScript(urls) {
+      return new Promise((resolve, reject) => {
+        let idx = 0;
+        function tryNext() {
+          if (idx >= urls.length) {
+            reject(new Error("無法連線載入 Excel 函式庫，請檢查網路連線"));
+            return;
+          }
+          const script = document.createElement("script");
+          script.src = urls[idx++];
+          script.async = true;
+          script.onload = () => resolve();
+          script.onerror = () => {
+            script.remove();
+            tryNext();
+          };
+          document.head.appendChild(script);
+        }
+        tryNext();
+      });
+    }
+
+    function ensureLibraries() {
+      if (window.XLSX_READER && window.XLSX_STYLER) {
+        return Promise.resolve();
+      }
+      if (librariesPromise) {
+        return librariesPromise;
+      }
+
+      librariesPromise = (async () => {
+        // 步驟 A：先載入標準 SheetJS，確保完整支援舊版 .xls (BIFF8) 讀取
+        if (!window.XLSX_READER) {
+          await loadExternalScript([
+            "https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js",
+            "https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js",
+            "https://unpkg.com/xlsx@0.18.5/dist/xlsx.full.min.js",
+          ]);
+          if (window.XLSX) {
+            window.XLSX_READER = window.XLSX;
+          }
+        }
+        updateEngineStatus();
+
+        // 步驟 B：再載入 xlsx-js-style 專責匯出完整微軟正黑體與框線，並保護 XLSX_READER 不被覆蓋
+        if (!window.XLSX_STYLER) {
+          try {
+            await loadExternalScript([
+              "https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js",
+              "https://unpkg.com/xlsx-js-style@1.2.0/dist/xlsx.bundle.js",
+            ]);
+            if (window.XLSX && window.XLSX !== window.XLSX_READER) {
+              window.XLSX_STYLER = window.XLSX;
+              window.XLSX = window.XLSX_READER;
+            }
+          } catch (e) {
+            // 若樣式庫載入受限，退回使用標準 XLSX 匯出仍可正常下載
+            window.XLSX_STYLER = window.XLSX_READER;
+          }
+        }
+        updateEngineStatus();
+      })();
+
+      return librariesPromise;
+    }
+
     function getReaderXLSX() {
       return window.XLSX_READER || window.XLSX || null;
     }
 
     function getStylerXLSX() {
-      return window.XLSX_STYLER || window.XLSX || null;
+      return window.XLSX_STYLER || window.XLSX_READER || window.XLSX || null;
     }
 
     function updateEngineStatus() {
@@ -627,14 +667,14 @@
       const readerOk = !!getReaderXLSX();
       const stylerOk = !!getStylerXLSX();
       if (readerOk && stylerOk) {
-        badge.className = "inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-950 text-emerald-300 border border-emerald-700";
+        badge.className = "inline-flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-emerald-950 text-emerald-300 border border-emerald-700";
         badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> Excel 解析與樣式引擎已就緒`;
       } else if (readerOk) {
-        badge.className = "inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-blue-950 text-blue-300 border border-blue-700";
+        badge.className = "inline-flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-blue-950 text-blue-300 border border-blue-700";
         badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-blue-400"></span> Excel 讀取引擎已就緒`;
       } else {
-        badge.className = "inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-rose-950 text-rose-300 border border-rose-700";
-        badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-rose-400"></span> Excel 引擎載入中（請確認網路）`;
+        badge.className = "inline-flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-rose-950 text-rose-300 border border-rose-700";
+        badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-rose-400"></span> Excel 引擎載入中...`;
       }
     }
 
@@ -654,7 +694,7 @@
         el.style.opacity = "0";
         el.style.transform = "translateY(6px)";
         setTimeout(() => el.remove(), 300);
-      }, 3600);
+      }, 3800);
     }
 
     function escapeHtml(val) {
@@ -697,6 +737,13 @@
         }
       }
       return c;
+    }
+
+    function normalizePhone(rawPhone) {
+      if (rawPhone === null || rawPhone === undefined) return "";
+      const s = String(rawPhone).trim();
+      if (/^9\d{8}$/.test(s)) return "0" + s;
+      return s;
     }
 
     function parseQty(qtyVal) {
@@ -799,7 +846,6 @@
         return `${val.getFullYear()}/${val.getMonth() + 1}/${val.getDate()}`;
       }
       if (typeof val === "number" && val > 20000 && val < 80000) {
-        // Excel 序列日期轉換
         const utcDays = Math.floor(val - 25569);
         const d = new Date(utcDays * 86400 * 1000);
         if (!Number.isNaN(d.getTime())) {
@@ -809,26 +855,16 @@
       return String(val).trim();
     }
 
-    function readWorkbookFromFile(file) {
-      return new Promise((resolve, reject) => {
-        const readerLib = getReaderXLSX();
-        if (!readerLib) {
-          reject(new Error("Excel 解析引擎尚未載入，請確認網路連線後重新整理頁面。"));
-          return;
-        }
-        const reader = new FileReader();
-        reader.onload = (e) => {
-          try {
-            const data = new Uint8Array(e.target.result);
-            const wb = readerLib.read(data, { type: "array", cellDates: true });
-            resolve({ wb, readerLib });
-          } catch (err) {
-            reject(new Error(`無法解析 Excel 檔案 (${err.message})`));
-          }
-        };
-        reader.onerror = () => reject(new Error("瀏覽器讀取檔案失敗"));
-        reader.readAsArrayBuffer(file);
-      });
+    async function readWorkbookFromFile(file) {
+      await ensureLibraries();
+      const readerLib = getReaderXLSX();
+      if (!readerLib) {
+        throw new Error("Excel 解析引擎未能載入，請檢查網路連線後重試");
+      }
+      const buffer = await file.arrayBuffer();
+      const data = new Uint8Array(buffer);
+      const wb = readerLib.read(data, { type: "array", cellDates: false });
+      return { wb, readerLib };
     }
 
     /**
@@ -852,7 +888,7 @@
       const items = [];
 
       let inItems = false;
-      const maxR = Math.min(25, rows.length);
+      const maxR = Math.min(26, rows.length);
 
       for (let r = 0; r < maxR; r++) {
         const row = rows[r] || [];
@@ -952,7 +988,7 @@
           continue;
         }
 
-        // 讀取品項明細列（需具備數量或金額欄位，避開底部說明文字）
+        // 讀取品項明細列（只讀取第 0~2 欄有品名，且第 12 欄數量或第 14 欄價格有值的資料列）
         if (inItems) {
           const firstCell = nonEmpty[0];
           const qtyVal = row.length > 12 ? row[12] : null;
@@ -989,6 +1025,8 @@
 
       const adYear = rocYear + 1911;
       const dateStr = `${adYear}/${month}/${day}`;
+      const isRepair =
+        file.name.includes("維修") || items.some((it) => it.desc.includes("維修"));
 
       return {
         fileName: file.name,
@@ -997,12 +1035,13 @@
         rocMonth: month,
         date: dateStr,
         customer: normalizeCustomer(customerRaw),
-        phone: String(phoneRaw || "").trim(),
+        phone: normalizePhone(phoneRaw),
         contact: normalizeContact(contactRaw),
         items,
         totalQty: items.reduce((s, it) => s + it.qty, 0),
         totalAmount,
         taxNote,
+        isRepair,
       };
     }
 
@@ -1031,7 +1070,64 @@
         .join("");
     }
 
-    /** 第 1 批上傳：讀取上月維修月報表的「未結案」工作表 */
+    function appendParsedAsClosed(parsed) {
+      const uniqueBrands = [...new Set(parsed.items.map((it) => it.brand))].join("、");
+      const modelsText = parsed.items.map((it) => it.code).join("、");
+      const issueText = parsed.items.map((it) => it.desc).join("、");
+      const noteText = parsed.docNo
+        ? parsed.taxNote
+          ? `單號 ${parsed.docNo} (${parsed.taxNote})`
+          : `單號 ${parsed.docNo}`
+        : parsed.taxNote;
+
+      state.closedRows.push({
+        date: parsed.date,
+        brand: uniqueBrands,
+        model: modelsText,
+        customer: parsed.customer,
+        phone: parsed.phone,
+        contact: parsed.contact,
+        issue: issueText,
+        note: noteText,
+        amount: parsed.totalAmount,
+      });
+
+      const beforeLen = state.openRows.length;
+      const itemCodes = parsed.items.map((it) => it.code.toLowerCase());
+      state.openRows = state.openRows.filter((o) => {
+        const sameCustomer = o.customer === parsed.customer;
+        const sameModel = itemCodes.some(
+          (code) =>
+            code &&
+            (o.model.toLowerCase().includes(code) || code.includes(o.model.toLowerCase()))
+        );
+        return !(sameCustomer && sameModel);
+      });
+      return beforeLen - state.openRows.length;
+    }
+
+    function appendParsedAsOther(parsed) {
+      const uniqueBrands = [...new Set(parsed.items.map((it) => it.brand))].join("、");
+      const modelsText =
+        parsed.items.length > 1
+          ? parsed.items.map((it) => `${it.code}*${it.qty}`).join("、")
+          : parsed.items[0]?.code || "";
+
+      state.otherRows.push({
+        date: parsed.date,
+        brand: uniqueBrands,
+        model: modelsText,
+        qty: parsed.totalQty,
+        amount: parsed.totalAmount,
+        customer: parsed.customer,
+        phone: parsed.phone,
+        contact: parsed.contact,
+        note: parsed.taxNote,
+        items: parsed.items,
+      });
+    }
+
+    /** 第 1 批上傳：讀取上月維修月報表的「未結案」工作表與年月偵測 */
     async function handleStep1Upload(inputOrFiles) {
       const files = inputOrFiles instanceof FileList ? inputOrFiles : inputOrFiles?.files;
       if (!files || files.length === 0) return;
@@ -1039,6 +1135,27 @@
       const file = files[0];
       try {
         const { wb, readerLib } = await readWorkbookFromFile(file);
+
+        // 自動從標題偵測上月民國年月，並推算目標年月為下一個月
+        for (const sName of wb.SheetNames) {
+          const s = wb.Sheets[sName];
+          const tA1 = String(s?.A1?.v || "");
+          const tB1 = String(s?.B1?.v || "");
+          const m = (tA1 + " " + tB1).match(/(\d{2,3})\s*年\s*(\d{1,2})\s*月/);
+          if (m) {
+            let nextY = parseInt(m[1], 10);
+            let nextM = parseInt(m[2], 10) + 1;
+            if (nextM > 12) {
+              nextM = 1;
+              nextY += 1;
+            }
+            document.getElementById("rocYear").value = nextY;
+            document.getElementById("rocMonth").value = nextM;
+            updateMeta();
+            break;
+          }
+        }
+
         const targetSheetName = wb.SheetNames.find((n) => n.includes("未結案")) || wb.SheetNames[0];
         const ws = wb.Sheets[targetSheetName];
         const rows = readerLib.utils.sheet_to_json(ws, { header: 1, defval: null, raw: true });
@@ -1058,7 +1175,7 @@
             brand: String(row[1] || "").trim(),
             model: String(row[2] || "").trim(),
             customer: String(row[3] || "").trim(),
-            phone: String(row[4] || "").trim(),
+            phone: normalizePhone(row[4]),
             contact: String(row[5] || "").trim(),
             issue: String(row[6] || "").trim(),
             note: String(row[8] || row[7] || "").trim(),
@@ -1081,7 +1198,10 @@
         renderUploadLog("fileList1", state.logsStep1);
         renderAll();
         switchTab("open");
-        showToast(`已成功讀取上月「${targetSheetName}」，共 ${state.openRows.length} 筆待追蹤案件`, "success");
+        showToast(
+          `已讀取上月「${targetSheetName}」（${state.openRows.length} 筆），目標報表自動設為 ${state.rocYear}年${state.rocMonth}月`,
+          "success"
+        );
       } catch (err) {
         state.logsStep1 = [{ ok: false, name: file.name, detail: err.message }];
         renderUploadLog("fileList1", state.logsStep1);
@@ -1092,39 +1212,33 @@
       }
     }
 
-    /** 第 2 批上傳：本月耗材／其它往來通知單（支援多檔複選） */
+    /** 第 2 批上傳：本月耗材／其它往來通知單（支援多檔複選，具智慧分類防呆） */
     async function handleStep2Upload(inputOrFiles) {
       const files = inputOrFiles instanceof FileList ? inputOrFiles : inputOrFiles?.files;
       if (!files || files.length === 0) return;
 
       let successCount = 0;
+      let redirectedRepairCount = 0;
+
       for (const file of Array.from(files)) {
         try {
           const parsed = await parseNoticeExcelFile(file);
-          const uniqueBrands = [...new Set(parsed.items.map((it) => it.brand))].join("、");
-          const modelsText =
-            parsed.items.length > 1
-              ? parsed.items.map((it) => `${it.code}*${it.qty}`).join("、")
-              : parsed.items[0]?.code || "";
-
-          state.otherRows.push({
-            date: parsed.date,
-            brand: uniqueBrands,
-            model: modelsText,
-            qty: parsed.totalQty,
-            amount: parsed.totalAmount,
-            customer: parsed.customer,
-            phone: parsed.phone,
-            contact: parsed.contact,
-            note: parsed.taxNote,
-            items: parsed.items,
-          });
-
-          state.logsStep2.push({
-            ok: true,
-            name: file.name,
-            detail: `${parsed.customer} / NT$${parsed.totalAmount.toLocaleString()}`,
-          });
+          if (parsed.isRepair) {
+            appendParsedAsClosed(parsed);
+            redirectedRepairCount++;
+            state.logsStep2.push({
+              ok: true,
+              name: file.name,
+              detail: `自動轉入維修結案 / NT$${parsed.totalAmount.toLocaleString()}`,
+            });
+          } else {
+            appendParsedAsOther(parsed);
+            state.logsStep2.push({
+              ok: true,
+              name: file.name,
+              detail: `${parsed.customer} / NT$${parsed.totalAmount.toLocaleString()}`,
+            });
+          }
           successCount++;
         } catch (err) {
           state.logsStep2.push({
@@ -1139,11 +1253,15 @@
       document.getElementById("badgeStep2").textContent = `已匯入 ${okTotal} 份`;
       document.getElementById("badgeStep2").className = "text-xs font-bold text-blue-600";
       sortRowsByDate(state.otherRows, state.otherSortOrder);
+      sortRowsByDate(state.closedRows, state.closedSortOrder);
       renderUploadLog("fileList2", state.logsStep2);
       renderAll();
+
       if (successCount > 0) {
         switchTab("other");
-        showToast(`已成功匯入 ${successCount} 份耗材往來通知單並更新廠牌統計`, "success");
+        const extra =
+          redirectedRepairCount > 0 ? `（其中 ${redirectedRepairCount} 份含維修字樣已自動歸入維修結案）` : "";
+        showToast(`已成功匯入 ${successCount} 份往來通知單並更新廠牌統計${extra}`, "success");
       } else {
         showToast("本次上傳的檔案皆無法解析，請檢查檔案格式", "error");
       }
@@ -1163,38 +1281,7 @@
       for (const file of Array.from(files)) {
         try {
           const parsed = await parseNoticeExcelFile(file);
-          const uniqueBrands = [...new Set(parsed.items.map((it) => it.brand))].join("、");
-          const modelsText = parsed.items.map((it) => it.code).join("、");
-          const issueText = parsed.items.map((it) => it.desc).join("、");
-          const noteText = parsed.docNo
-            ? parsed.taxNote
-              ? `單號 ${parsed.docNo} (${parsed.taxNote})`
-              : `單號 ${parsed.docNo}`
-            : parsed.taxNote;
-
-          state.closedRows.push({
-            date: parsed.date,
-            brand: uniqueBrands,
-            model: modelsText,
-            customer: parsed.customer,
-            phone: parsed.phone,
-            contact: parsed.contact,
-            issue: issueText,
-            note: noteText,
-            amount: parsed.totalAmount,
-          });
-
-          // 比對並自動核銷第 1 批「未結案」清單中相同客戶與型號的案件
-          const beforeLen = state.openRows.length;
-          const itemCodes = parsed.items.map((it) => it.code.toLowerCase());
-          state.openRows = state.openRows.filter((o) => {
-            const sameCustomer = o.customer === parsed.customer;
-            const sameModel = itemCodes.some(
-              (code) => code && (o.model.toLowerCase().includes(code) || code.includes(o.model.toLowerCase()))
-            );
-            return !(sameCustomer && sameModel);
-          });
-          autoResolvedCount += beforeLen - state.openRows.length;
+          autoResolvedCount += appendParsedAsClosed(parsed);
 
           state.logsStep3.push({
             ok: true,
@@ -1217,9 +1304,11 @@
       sortRowsByDate(state.closedRows, state.closedSortOrder);
       renderUploadLog("fileList3", state.logsStep3);
       renderAll();
+
       if (successCount > 0) {
         switchTab("closed");
-        const extraMsg = autoResolvedCount > 0 ? `（並自動核銷 ${autoResolvedCount} 筆上月未結案）` : "";
+        const extraMsg =
+          autoResolvedCount > 0 ? `（並自動核銷 ${autoResolvedCount} 筆上月未結案）` : "";
         showToast(`已成功匯入 ${successCount} 份維修結案通知單${extraMsg}`, "success");
       } else {
         showToast("本次上傳的維修單無法解析，請檢查檔案格式", "error");
@@ -1238,7 +1327,7 @@
       state.rocYear = yr;
       state.rocMonth = mo;
 
-      document.getElementById("downloadBtnText").textContent = `下載 Excel 月報表 (KB${yr}_${mo}_維修月報表.xlsx)`;
+      document.getElementById("downloadBtnText").textContent = `下載正式格式 Excel (KB${yr}_${mo}_維修月報表.xlsx)`;
       document.getElementById("titleClosedPreview").textContent = `科協儀器${yr}年${mo}月維修結案紀錄表`;
       document.getElementById("titleOpenPreview").textContent = `科協儀器${yr}年${mo}月維修未結案紀錄表`;
       document.getElementById("titleOtherPreview").textContent = `科協儀器${yr}年${mo}月其它收入記錄表`;
@@ -1555,7 +1644,7 @@
         phone: item.phone,
         contact: item.contact,
         issue: updatedIssue.replace(/^（/, ""),
-        note: item.note || "已修復完成",
+        note: "已修復完成",
         amount: 0,
       });
       sortRowsByDate(state.closedRows, state.closedSortOrder);
@@ -1566,7 +1655,6 @@
     function updateOtherField(idx, field, val) {
       state.otherRows[idx][field] = val;
       if (field === "date") sortRowsByDate(state.otherRows, state.otherSortOrder);
-      // 若直接修改了列上的廠牌/型號/數量/金額，同步更新拆解統計結構
       state.otherRows[idx].items = [
         {
           brand: normalizeBrand(state.otherRows[idx].brand),
@@ -1620,8 +1708,20 @@
     }
 
     // =========================================================================
-    // 7. 一鍵匯出完整 4 工作表 Excel 月報表 (xlsx-js-style 完整樣式還原)
+    // 7. 一鍵匯出完整 Excel 月報表 (100% 還原公司原始報表格式)
     // =========================================================================
+    function dateStrToExcelSerial(dateStr) {
+      if (!dateStr) return null;
+      const parts = String(dateStr).trim().split(/[\/\-]/);
+      if (parts.length < 3) return null;
+      let y = parseInt(parts[0], 10);
+      const m = parseInt(parts[1], 10);
+      const d = parseInt(parts[2], 10);
+      if (Number.isNaN(y) || Number.isNaN(m) || Number.isNaN(d)) return null;
+      if (y < 1900) y += 1911;
+      return Math.round(Date.UTC(y, m - 1, d) / 86400000) + 25569;
+    }
+
     function buildExcelStyles() {
       const thinBorder = {
         top: { style: "thin", color: { rgb: "000000" } },
@@ -1629,115 +1729,124 @@
         left: { style: "thin", color: { rgb: "000000" } },
         right: { style: "thin", color: { rgb: "000000" } },
       };
-      const softBorder = {
-        top: { style: "thin", color: { rgb: "BFBFBF" } },
-        bottom: { style: "thin", color: { rgb: "BFBFBF" } },
-        left: { style: "thin", color: { rgb: "BFBFBF" } },
-        right: { style: "thin", color: { rgb: "BFBFBF" } },
-      };
 
       return {
         thinBorder,
-        softBorder,
+        // 第 1 列主標題：微軟正黑體 24pt、不加粗 (bold: false)
         titleLeft: {
-          font: { name: "微軟正黑體", sz: 24, bold: true, color: { rgb: "000000" } },
+          font: { name: "微軟正黑體", sz: 24, bold: false, color: { rgb: "000000" } },
           alignment: { horizontal: "left", vertical: "center" },
         },
-        titleCenter: {
-          font: { name: "微軟正黑體", sz: 24, bold: true, color: { rgb: "000000" } },
+        titleCenterBottomBorder: {
+          font: { name: "微軟正黑體", sz: 24, bold: false, color: { rgb: "000000" } },
+          alignment: { horizontal: "center", vertical: "center" },
+          border: { bottom: { style: "thin", color: { rgb: "000000" } } },
+        },
+        titleCenterPlain: {
+          font: { name: "微軟正黑體", sz: 24, bold: false, color: { rgb: "000000" } },
           alignment: { horizontal: "center", vertical: "center" },
         },
-        handler: {
+        bottomBorderOnly: {
+          border: { bottom: { style: "thin", color: { rgb: "000000" } } },
+        },
+        // 簽核人：微軟正黑體 12pt 置中
+        handlerCenter: {
           font: { name: "微軟正黑體", sz: 12, bold: false, color: { rgb: "000000" } },
-          alignment: { horizontal: "right", vertical: "bottom" },
+          alignment: { horizontal: "center", vertical: "center" },
         },
+        // 第 2 列表頭：微軟正黑體 12pt、不加粗、白底黑細框線
         tblHeader: {
-          font: { name: "微軟正黑體", sz: 12, bold: true, color: { rgb: "000000" } },
+          font: { name: "微軟正黑體", sz: 12, bold: false, color: { rgb: "000000" } },
           alignment: { horizontal: "center", vertical: "center", wrapText: true },
-          fill: { fgColor: { rgb: "F2F2F2" } },
           border: thinBorder,
         },
+        // 資料列儲存格：置中對齊、微軟正黑體 12pt / 11pt
         bodyCenter: {
-          font: { name: "微軟正黑體", sz: 12, color: { rgb: "000000" } },
+          font: { name: "微軟正黑體", sz: 12, bold: false, color: { rgb: "000000" } },
           alignment: { horizontal: "center", vertical: "center", wrapText: true },
           border: thinBorder,
         },
-        bodyLeft: {
-          font: { name: "微軟正黑體", sz: 12, color: { rgb: "000000" } },
+        bodyCenter11: {
+          font: { name: "微軟正黑體", sz: 11, bold: false, color: { rgb: "000000" } },
+          alignment: { horizontal: "center", vertical: "center", wrapText: true },
+          border: thinBorder,
+        },
+        bodyLeft12: {
+          font: { name: "微軟正黑體", sz: 12, bold: false, color: { rgb: "000000" } },
           alignment: { horizontal: "left", vertical: "center", wrapText: true },
           border: thinBorder,
         },
-        bodyNote: {
-          font: { name: "微軟正黑體", sz: 11, color: { rgb: "000000" } },
-          alignment: { horizontal: "left", vertical: "center", wrapText: true },
+        dateMonthDay: {
+          font: { name: "微軟正黑體", sz: 12, bold: false, color: { rgb: "000000" } },
+          alignment: { horizontal: "center", vertical: "center" },
+          numFmt: 'm"月"d"日";@',
           border: thinBorder,
         },
-        bodyNum: {
-          font: { name: "微軟正黑體", sz: 12, color: { rgb: "000000" } },
+        dateMmDdYy: {
+          font: { name: "微軟正黑體", sz: 12, bold: false, color: { rgb: "000000" } },
+          alignment: { horizontal: "center", vertical: "center" },
+          numFmt: "mm-dd-yy",
+          border: thinBorder,
+        },
+        bodyNumCenter: {
+          font: { name: "微軟正黑體", sz: 12, bold: false, color: { rgb: "000000" } },
+          alignment: { horizontal: "center", vertical: "center" },
+          numFmt: "#,##0",
+          border: thinBorder,
+        },
+        bodyNumRight: {
+          font: { name: "微軟正黑體", sz: 12, bold: false, color: { rgb: "000000" } },
           alignment: { horizontal: "right", vertical: "center" },
           numFmt: "#,##0",
           border: thinBorder,
         },
-        totalLabel: {
+        // 合計列：微軟正黑體 12pt 加粗、白底黑框線
+        totalCenter: {
           font: { name: "微軟正黑體", sz: 12, bold: true, color: { rgb: "000000" } },
           alignment: { horizontal: "center", vertical: "center" },
-          fill: { fgColor: { rgb: "F9FAFB" } },
           border: thinBorder,
         },
-        totalNum: {
+        totalNumRight: {
           font: { name: "微軟正黑體", sz: 12, bold: true, color: { rgb: "000000" } },
           alignment: { horizontal: "right", vertical: "center" },
           numFmt: "#,##0",
-          fill: { fgColor: { rgb: "F9FAFB" } },
           border: thinBorder,
         },
         statSecTitle: {
-          font: { name: "微軟正黑體", sz: 13, bold: true, color: { rgb: "1F4E78" } },
+          font: { name: "微軟正黑體", sz: 13, bold: true, color: { rgb: "000000" } },
           alignment: { horizontal: "left", vertical: "center" },
         },
-        statBlueHdr: {
-          font: { name: "微軟正黑體", sz: 12, bold: true, color: { rgb: "FFFFFF" } },
+        statTableHdr: {
+          font: { name: "微軟正黑體", sz: 12, bold: true, color: { rgb: "000000" } },
           alignment: { horizontal: "center", vertical: "center" },
-          fill: { fgColor: { rgb: "2F5597" } },
-          border: softBorder,
+          fill: { fgColor: { rgb: "F2F2F2" } },
+          border: thinBorder,
         },
         statSubRow: {
           font: { name: "微軟正黑體", sz: 12, bold: true, color: { rgb: "000000" } },
           alignment: { horizontal: "center", vertical: "center" },
-          fill: { fgColor: { rgb: "D9E1F2" } },
-          border: softBorder,
+          fill: { fgColor: { rgb: "F2F2F2" } },
+          border: thinBorder,
         },
         statSubRowLeft: {
           font: { name: "微軟正黑體", sz: 11, bold: true, color: { rgb: "000000" } },
           alignment: { horizontal: "left", vertical: "center" },
-          fill: { fgColor: { rgb: "D9E1F2" } },
-          border: softBorder,
+          fill: { fgColor: { rgb: "F2F2F2" } },
+          border: thinBorder,
         },
         statSubRowNum: {
           font: { name: "微軟正黑體", sz: 12, bold: true, color: { rgb: "000000" } },
           alignment: { horizontal: "right", vertical: "center" },
           numFmt: "#,##0",
-          fill: { fgColor: { rgb: "D9E1F2" } },
-          border: softBorder,
-        },
-        statTotalRow: {
-          font: { name: "微軟正黑體", sz: 12, bold: true, color: { rgb: "000000" } },
-          alignment: { horizontal: "center", vertical: "center" },
           fill: { fgColor: { rgb: "F2F2F2" } },
-          border: softBorder,
-        },
-        statTotalNum: {
-          font: { name: "微軟正黑體", sz: 12, bold: true, color: { rgb: "000000" } },
-          alignment: { horizontal: "right", vertical: "center" },
-          numFmt: "#,##0",
-          fill: { fgColor: { rgb: "F2F2F2" } },
-          border: softBorder,
+          border: thinBorder,
         },
       };
     }
 
     function setStyledCell(ws, r, c, value, style, typeOverride = null, formula = null) {
-      const ref = getReaderXLSX().utils.encode_cell({ r, c });
+      const xlsLib = getStylerXLSX();
+      const ref = xlsLib.utils.encode_cell({ r, c });
       const cell = { v: value, s: style };
       if (formula) cell.f = formula;
       if (typeOverride) {
@@ -1747,10 +1856,23 @@
       } else {
         cell.t = "s";
       }
+      if (style && style.numFmt) {
+        cell.z = style.numFmt;
+      }
       ws[ref] = cell;
     }
 
-    function exportExcelReport() {
+    function setDateCell(ws, r, c, dateStr, serialStyle, fallbackStyle) {
+      const serial = dateStrToExcelSerial(dateStr);
+      if (serial !== null) {
+        setStyledCell(ws, r, c, serial, serialStyle, "n");
+      } else {
+        setStyledCell(ws, r, c, dateStr || "", fallbackStyle, "s");
+      }
+    }
+
+    async function exportExcelReport() {
+      await ensureLibraries();
       const xlsLib = getStylerXLSX();
       if (!xlsLib) {
         showToast("Excel 匯出引擎尚未載入，請檢查網路連線後重試", "error");
@@ -1759,150 +1881,186 @@
 
       const yr = state.rocYear;
       const mo = state.rocMonth;
-      const handler = document.getElementById("handlerName").value.trim() || "高雄  張泰瑋";
+      const handlerRaw = document.getElementById("handlerName").value.trim() || "高雄  張泰瑋";
+      const handlerWide = handlerRaw.includes("    ")
+        ? handlerRaw
+        : handlerRaw.replace(/\s+/, "    ");
+      const includeStats = document.getElementById("includeBrandStatSheet")?.checked ?? true;
       const st = buildExcelStyles();
 
       const wb = xlsLib.utils.book_new();
 
       // =======================================================================
-      // 工作表 1：結案（科協儀器115年XX月維修結案紀錄表）
+      // 工作表 1：結案（B1 標題置左不跨欄、G1 簽核、H 欄隱藏）
       // =======================================================================
       const wsClosed = {};
       const closedRowCount = state.closedRows.length;
       const closedTotalRowIdx = 2 + closedRowCount;
 
       setStyledCell(wsClosed, 0, 1, `科協儀器${yr}年${mo}月維修結案紀錄表`, st.titleLeft);
-      setStyledCell(wsClosed, 0, 9, handler, st.handler);
+      setStyledCell(wsClosed, 0, 6, handlerRaw, st.handlerCenter);
 
-      const closedHeaders = ["日期", "廠牌", "型號", "客戶名稱", "電話", "連絡人", "故障情況", "", "備註", "金額"];
+      const closedHeaders = [
+        "叫修日期",
+        "廠    牌",
+        "型   號",
+        "客戶名稱",
+        "電話",
+        "連絡人",
+        " 故  障  情  況",
+        "",
+        "備註",
+        "金額",
+      ];
       closedHeaders.forEach((h, cIdx) => setStyledCell(wsClosed, 1, cIdx, h, st.tblHeader));
 
       state.closedRows.forEach((r, idx) => {
         const rowIdx = 2 + idx;
-        setStyledCell(wsClosed, rowIdx, 0, r.date, st.bodyCenter);
+        setDateCell(wsClosed, rowIdx, 0, r.date, st.dateMonthDay, st.bodyCenter);
         setStyledCell(wsClosed, rowIdx, 1, r.brand, st.bodyCenter);
         setStyledCell(wsClosed, rowIdx, 2, r.model, st.bodyCenter);
         setStyledCell(wsClosed, rowIdx, 3, r.customer, st.bodyCenter);
-        setStyledCell(wsClosed, rowIdx, 4, String(r.phone || ""), st.bodyCenter, "s");
+        setStyledCell(wsClosed, rowIdx, 4, String(r.phone || ""), { ...st.bodyCenter, numFmt: "@" }, "s");
         setStyledCell(wsClosed, rowIdx, 5, r.contact, st.bodyCenter);
-        setStyledCell(wsClosed, rowIdx, 6, r.issue, st.bodyLeft);
-        setStyledCell(wsClosed, rowIdx, 7, "", st.bodyLeft);
-        setStyledCell(wsClosed, rowIdx, 8, r.note, st.bodyNote);
-        setStyledCell(
-          wsClosed,
-          rowIdx,
-          9,
-          r.amount ? Number(r.amount) : "",
-          r.amount ? st.bodyNum : st.bodyCenter
-        );
+        setStyledCell(wsClosed, rowIdx, 6, r.issue, st.bodyCenter);
+        setStyledCell(wsClosed, rowIdx, 7, "", st.bodyCenter);
+        setStyledCell(wsClosed, rowIdx, 8, r.note, st.bodyCenter11);
+        const amtVal = Number(r.amount) || 0;
+        if (amtVal > 0) {
+          setStyledCell(wsClosed, rowIdx, 9, amtVal, st.bodyNumCenter, "n");
+        } else {
+          setStyledCell(wsClosed, rowIdx, 9, "", st.bodyCenter, "s");
+        }
       });
 
       const closedTotal = state.closedRows.reduce((s, r) => s + (Number(r.amount) || 0), 0);
-      for (let c = 0; c < 8; c++) setStyledCell(wsClosed, closedTotalRowIdx, c, "", st.totalLabel);
-      setStyledCell(wsClosed, closedTotalRowIdx, 8, "合計", st.totalLabel);
+      for (let c = 0; c < 8; c++) setStyledCell(wsClosed, closedTotalRowIdx, c, "", st.totalCenter);
+      setStyledCell(wsClosed, closedTotalRowIdx, 8, "合計", st.totalCenter);
       setStyledCell(
         wsClosed,
         closedTotalRowIdx,
         9,
         closedTotal,
-        st.totalNum,
+        st.totalNumRight,
         "n",
         closedRowCount > 0 ? `SUM(J3:J${closedTotalRowIdx})` : null
       );
 
-      const closedMerges = [
-        { s: { r: 0, c: 1 }, e: { r: 0, c: 7 } },
-        { s: { r: 1, c: 6 }, e: { r: 1, c: 7 } },
-      ];
-      for (let idx = 0; idx < closedRowCount; idx++) {
-        closedMerges.push({ s: { r: 2 + idx, c: 6 }, e: { r: 2 + idx, c: 7 } });
-      }
-      wsClosed["!merges"] = closedMerges;
       wsClosed["!ref"] = xlsLib.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: closedTotalRowIdx, c: 9 } });
       wsClosed["!cols"] = [
-        { wch: 13 }, { wch: 14 }, { wch: 16 }, { wch: 15 }, { wch: 17 },
-        { wch: 11 }, { wch: 24 }, { wch: 10 }, { wch: 24 }, { wch: 13 },
+        { wch: 11.44 },
+        { wch: 17.89 },
+        { wch: 17.11 },
+        { wch: 31.44 },
+        { wch: 16.66 },
+        { wch: 15.66 },
+        { wch: 20.22 },
+        { wch: 0, hidden: true },
+        { wch: 24.0 },
+        { wch: 11.44 },
       ];
       wsClosed["!rows"] = [
-        { hpt: 34 },
-        { hpt: 26 },
-        ...Array.from({ length: closedRowCount }, () => ({ hpt: 28 })),
-        { hpt: 26 },
+        { hpt: 30.6 },
+        { hpt: 25.2 },
+        ...Array.from({ length: closedRowCount }, () => ({ hpt: 30.0 })),
+        { hpt: 25.2 },
       ];
-      wsClosed["!pageSetup"] = { orientation: "landscape", fitToWidth: 1, fitToHeight: 0 };
+      wsClosed["!pageSetup"] = { orientation: "landscape", paperSize: 9, fitToWidth: 1, fitToHeight: 0 };
       xlsLib.utils.book_append_sheet(wb, wsClosed, "結案");
 
       // =======================================================================
-      // 工作表 2：未結案（科協儀器115年XX月維修未結案紀錄表）
+      // 工作表 2：未結案（A1:G1 跨欄置中、I1 簽核、H 欄隱藏）
       // =======================================================================
       const wsOpen = {};
       const openRowCount = state.openRows.length;
 
-      setStyledCell(wsOpen, 0, 0, `科協儀器${yr}年${mo}月維修未結案紀錄表`, st.titleCenter);
-      setStyledCell(wsOpen, 0, 8, handler, st.handler);
+      setStyledCell(wsOpen, 0, 0, `科協儀器${yr}年${mo}月維修未結案紀錄表`, st.titleCenterBottomBorder);
+      for (let c = 1; c <= 6; c++) setStyledCell(wsOpen, 0, c, "", st.bottomBorderOnly);
+      setStyledCell(wsOpen, 0, 8, handlerWide, st.handlerCenter);
 
-      const openHeaders = ["日期", "廠牌", "型號", "客戶名稱", "電話", "連絡人", "故障情況", "", "備註"];
+      const openHeaders = [
+        "叫修日期",
+        "廠    牌",
+        "型   號",
+        "客戶名稱",
+        "電話",
+        "連絡人",
+        " 故  障  情  況",
+        "",
+        "備註",
+      ];
       openHeaders.forEach((h, cIdx) => setStyledCell(wsOpen, 1, cIdx, h, st.tblHeader));
 
       state.openRows.forEach((r, idx) => {
         const rowIdx = 2 + idx;
-        setStyledCell(wsOpen, rowIdx, 0, r.date, st.bodyCenter);
+        setDateCell(wsOpen, rowIdx, 0, r.date, st.dateMonthDay, st.bodyCenter);
         setStyledCell(wsOpen, rowIdx, 1, r.brand, st.bodyCenter);
         setStyledCell(wsOpen, rowIdx, 2, r.model, st.bodyCenter);
         setStyledCell(wsOpen, rowIdx, 3, r.customer, st.bodyCenter);
-        setStyledCell(wsOpen, rowIdx, 4, String(r.phone || ""), st.bodyCenter, "s");
+        setStyledCell(wsOpen, rowIdx, 4, String(r.phone || ""), { ...st.bodyCenter, numFmt: "@" }, "s");
         setStyledCell(wsOpen, rowIdx, 5, r.contact, st.bodyCenter);
-        setStyledCell(wsOpen, rowIdx, 6, r.issue, st.bodyLeft);
-        setStyledCell(wsOpen, rowIdx, 7, "", st.bodyLeft);
-        setStyledCell(wsOpen, rowIdx, 8, r.note, st.bodyNote);
+        setStyledCell(wsOpen, rowIdx, 6, r.issue, st.bodyCenter);
+        setStyledCell(wsOpen, rowIdx, 7, "", st.bodyCenter);
+        setStyledCell(wsOpen, rowIdx, 8, r.note, st.bodyCenter);
       });
 
-      const openMerges = [
-        { s: { r: 0, c: 0 }, e: { r: 0, c: 6 } },
-        { s: { r: 1, c: 6 }, e: { r: 1, c: 7 } },
-      ];
-      for (let idx = 0; idx < openRowCount; idx++) {
-        openMerges.push({ s: { r: 2 + idx, c: 6 }, e: { r: 2 + idx, c: 7 } });
-      }
-      wsOpen["!merges"] = openMerges;
+      wsOpen["!merges"] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: 6 } }];
       wsOpen["!ref"] = xlsLib.utils.encode_range({
         s: { r: 0, c: 0 },
         e: { r: Math.max(2, 1 + openRowCount), c: 8 },
       });
       wsOpen["!cols"] = [
-        { wch: 13 }, { wch: 14 }, { wch: 16 }, { wch: 16 }, { wch: 17 },
-        { wch: 11 }, { wch: 24 }, { wch: 10 }, { wch: 22 },
+        { wch: 11.44 },
+        { wch: 15.55 },
+        { wch: 15.22 },
+        { wch: 38.78 },
+        { wch: 15.0 },
+        { wch: 8.22 },
+        { wch: 20.44 },
+        { wch: 0, hidden: true },
+        { wch: 32.44 },
       ];
       wsOpen["!rows"] = [
-        { hpt: 34 },
-        { hpt: 26 },
-        ...Array.from({ length: openRowCount }, () => ({ hpt: 28 })),
+        { hpt: 30.6 },
+        { hpt: 25.2 },
+        ...Array.from({ length: openRowCount }, () => ({ hpt: 30.0 })),
       ];
-      wsOpen["!pageSetup"] = { orientation: "landscape", fitToWidth: 1, fitToHeight: 0 };
+      wsOpen["!pageSetup"] = { orientation: "portrait", paperSize: 9, fitToWidth: 1, fitToHeight: 0 };
       xlsLib.utils.book_append_sheet(wb, wsOpen, "未結案");
 
       // =======================================================================
-      // 工作表 3：其它（科協儀器115年XX月其它收入記錄表）
+      // 工作表 3：其它（A1:G1 跨欄置中、I1 簽核、mm-dd-yy 日期格式）
       // =======================================================================
       const wsOther = {};
       const otherRowCount = state.otherRows.length;
       const otherTotalRowIdx = 2 + otherRowCount;
 
-      setStyledCell(wsOther, 0, 0, `科協儀器${yr}年${mo}月其它收入記錄表`, st.titleCenter);
-      setStyledCell(wsOther, 0, 8, handler, st.handler);
+      setStyledCell(wsOther, 0, 0, `科協儀器${yr}年${mo}月其它收入記錄表`, st.titleCenterBottomBorder);
+      for (let c = 1; c <= 6; c++) setStyledCell(wsOther, 0, c, "", st.bottomBorderOnly);
+      setStyledCell(wsOther, 0, 8, handlerWide, st.handlerCenter);
 
-      const otherHeaders = ["訂購日期", "廠牌", "型號", "數量", "總價", "客戶名稱", "電話", "連絡人", "備註"];
+      const otherHeaders = [
+        "訂購日期",
+        "廠    牌",
+        "型   號",
+        "數量",
+        "總價",
+        "客戶名稱",
+        "電話",
+        "連絡人",
+        "備註",
+      ];
       otherHeaders.forEach((h, cIdx) => setStyledCell(wsOther, 1, cIdx, h, st.tblHeader));
 
       state.otherRows.forEach((r, idx) => {
         const rowIdx = 2 + idx;
-        setStyledCell(wsOther, rowIdx, 0, r.date, st.bodyCenter);
+        setDateCell(wsOther, rowIdx, 0, r.date, st.dateMmDdYy, st.bodyCenter);
         setStyledCell(wsOther, rowIdx, 1, r.brand, st.bodyCenter);
-        setStyledCell(wsOther, rowIdx, 2, r.model, st.bodyLeft);
-        setStyledCell(wsOther, rowIdx, 3, Number(r.qty) || 0, st.bodyCenter);
-        setStyledCell(wsOther, rowIdx, 4, Number(r.amount) || 0, st.bodyNum);
+        setStyledCell(wsOther, rowIdx, 2, r.model, st.bodyCenter11);
+        setStyledCell(wsOther, rowIdx, 3, Number(r.qty) || 0, st.bodyCenter, "n");
+        setStyledCell(wsOther, rowIdx, 4, Number(r.amount) || 0, st.bodyNumCenter, "n");
         setStyledCell(wsOther, rowIdx, 5, r.customer, st.bodyCenter);
-        setStyledCell(wsOther, rowIdx, 6, String(r.phone || ""), st.bodyCenter, "s");
+        setStyledCell(wsOther, rowIdx, 6, String(r.phone || ""), { ...st.bodyCenter, numFmt: "@" }, "s");
         setStyledCell(wsOther, rowIdx, 7, r.contact, st.bodyCenter);
         setStyledCell(wsOther, rowIdx, 8, r.note, st.bodyCenter);
       });
@@ -1910,15 +2068,15 @@
       const otherQtySum = state.otherRows.reduce((s, r) => s + (Number(r.qty) || 0), 0);
       const otherAmtSum = state.otherRows.reduce((s, r) => s + (Number(r.amount) || 0), 0);
 
-      setStyledCell(wsOther, otherTotalRowIdx, 0, "", st.totalLabel);
-      setStyledCell(wsOther, otherTotalRowIdx, 1, "", st.totalLabel);
-      setStyledCell(wsOther, otherTotalRowIdx, 2, "合計", st.totalLabel);
+      setStyledCell(wsOther, otherTotalRowIdx, 0, "", st.totalCenter);
+      setStyledCell(wsOther, otherTotalRowIdx, 1, "", st.totalCenter);
+      setStyledCell(wsOther, otherTotalRowIdx, 2, "合計", st.totalCenter);
       setStyledCell(
         wsOther,
         otherTotalRowIdx,
         3,
         otherQtySum,
-        st.totalLabel,
+        st.totalCenter,
         "n",
         otherRowCount > 0 ? `SUM(D3:D${otherTotalRowIdx})` : null
       );
@@ -1927,117 +2085,123 @@
         otherTotalRowIdx,
         4,
         otherAmtSum,
-        st.totalNum,
+        st.totalNumRight,
         "n",
         otherRowCount > 0 ? `SUM(E3:E${otherTotalRowIdx})` : null
       );
-      for (let c = 5; c <= 8; c++) setStyledCell(wsOther, otherTotalRowIdx, c, "", st.totalLabel);
+      for (let c = 5; c <= 8; c++) setStyledCell(wsOther, otherTotalRowIdx, c, "", st.totalCenter);
 
       wsOther["!merges"] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: 6 } }];
       wsOther["!ref"] = xlsLib.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: otherTotalRowIdx, c: 8 } });
       wsOther["!cols"] = [
-        { wch: 13 }, { wch: 16 }, { wch: 36 }, { wch: 9 }, { wch: 13 },
-        { wch: 14 }, { wch: 17 }, { wch: 11 }, { wch: 12 },
+        { wch: 14.33 },
+        { wch: 11.89 },
+        { wch: 36.55 },
+        { wch: 5.66 },
+        { wch: 9.55 },
+        { wch: 34.89 },
+        { wch: 17.55 },
+        { wch: 9.66 },
+        { wch: 24.66 },
       ];
       wsOther["!rows"] = [
-        { hpt: 34 },
-        { hpt: 26 },
-        ...Array.from({ length: otherRowCount }, () => ({ hpt: 26 })),
-        { hpt: 26 },
+        { hpt: 30.6 },
+        { hpt: 25.2 },
+        ...Array.from({ length: otherRowCount }, () => ({ hpt: 30.0 })),
+        { hpt: 25.2 },
       ];
-      wsOther["!pageSetup"] = { orientation: "landscape", fitToWidth: 1, fitToHeight: 0 };
+      wsOther["!pageSetup"] = { orientation: "landscape", paperSize: 9, fitToWidth: 1, fitToHeight: 0 };
       xlsLib.utils.book_append_sheet(wb, wsOther, "其它");
 
       // =======================================================================
-      // 工作表 4：耗材廠牌統計（科協儀器 115年XX月 耗材廠牌分類統計表）
+      // 工作表 4：耗材廠牌統計（同款公司報表白底黑框線、微軟正黑體風格）
       // =======================================================================
-      const wsStats = {};
-      const brandStats = computeBrandStatistics();
-      const grandBrandAmt = brandStats.reduce((s, b) => s + b.totalAmount, 0);
-      const grandBrandQty = brandStats.reduce((s, b) => s + b.totalQty, 0);
-      const grandItemCnt = brandStats.reduce((s, b) => s + b.itemCount, 0);
+      if (includeStats) {
+        const wsStats = {};
+        const brandStats = computeBrandStatistics();
+        const grandBrandAmt = brandStats.reduce((s, b) => s + b.totalAmount, 0);
+        const grandBrandQty = brandStats.reduce((s, b) => s + b.totalQty, 0);
+        const grandItemCnt = brandStats.reduce((s, b) => s + b.itemCount, 0);
 
-      setStyledCell(wsStats, 0, 0, `科協儀器 ${yr}年${mo}月 耗材廠牌分類統計表`, st.titleCenter);
+        setStyledCell(wsStats, 0, 0, `科協儀器 ${yr}年${mo}月 耗材廠牌分類統計表`, st.titleCenterPlain);
 
-      setStyledCell(wsStats, 2, 0, "一、各廠牌耗材銷售總覽", st.statSecTitle);
-      const statHeadersA = ["廠牌", "品項種類數", "總數量", "總金額", "金額佔比"];
-      statHeadersA.forEach((h, cIdx) => setStyledCell(wsStats, 3, cIdx, h, st.statBlueHdr));
+        setStyledCell(wsStats, 2, 0, "一、各廠牌耗材銷售總覽", st.statSecTitle);
+        const statHeadersA = ["廠    牌", "品項種類數", "總數量", "總金額", "金額佔比"];
+        statHeadersA.forEach((h, cIdx) => setStyledCell(wsStats, 3, cIdx, h, st.statTableHdr));
 
-      let curR = 4;
-      const bodySoftCenter = { ...st.bodyCenter, border: st.softBorder };
-      const bodySoftLeft = { ...st.bodyLeft, border: st.softBorder };
-      const bodySoftNum = { ...st.bodyNum, border: st.softBorder };
-      const bodySoftPct = {
-        font: { name: "微軟正黑體", sz: 12, color: { rgb: "000000" } },
-        alignment: { horizontal: "right", vertical: "center" },
-        border: st.softBorder,
-      };
+        let curR = 4;
+        const bodyPctRight = {
+          font: { name: "微軟正黑體", sz: 12, bold: false, color: { rgb: "000000" } },
+          alignment: { horizontal: "right", vertical: "center" },
+          border: st.thinBorder,
+        };
 
-      brandStats.forEach((b) => {
-        const pct = grandBrandAmt > 0 ? `${((b.totalAmount / grandBrandAmt) * 100).toFixed(1)}%` : "0.0%";
-        setStyledCell(wsStats, curR, 0, b.brand, bodySoftCenter);
-        setStyledCell(wsStats, curR, 1, b.itemCount, bodySoftCenter);
-        setStyledCell(wsStats, curR, 2, b.totalQty, bodySoftCenter);
-        setStyledCell(wsStats, curR, 3, b.totalAmount, bodySoftNum);
-        setStyledCell(wsStats, curR, 4, pct, bodySoftPct);
-        curR++;
-      });
-
-      setStyledCell(wsStats, curR, 0, "總計", st.statTotalRow);
-      setStyledCell(wsStats, curR, 1, grandItemCnt, st.statTotalRow);
-      setStyledCell(wsStats, curR, 2, grandBrandQty, st.statTotalRow);
-      setStyledCell(wsStats, curR, 3, grandBrandAmt, st.statTotalNum);
-      setStyledCell(wsStats, curR, 4, "100.0%", {
-        ...st.statTotalRow,
-        alignment: { horizontal: "right", vertical: "center" },
-      });
-
-      curR += 2;
-      setStyledCell(wsStats, curR, 0, "二、各廠牌項目與金額明細", st.statSecTitle);
-      curR++;
-
-      const statHeadersB = ["廠牌", "項目／型號規格", "訂購次數", "數量小計", "金額小計"];
-      statHeadersB.forEach((h, cIdx) => setStyledCell(wsStats, curR, cIdx, h, st.statBlueHdr));
-      curR++;
-
-      brandStats.forEach((b) => {
-        b.items.forEach((it, idx) => {
-          setStyledCell(wsStats, curR, 0, idx === 0 ? b.brand : "", bodySoftCenter);
-          setStyledCell(wsStats, curR, 1, it.itemName, bodySoftLeft);
-          setStyledCell(wsStats, curR, 2, it.orders, bodySoftCenter);
-          setStyledCell(wsStats, curR, 3, it.qty, bodySoftCenter);
-          setStyledCell(wsStats, curR, 4, it.amount, bodySoftNum);
+        brandStats.forEach((b) => {
+          const pct = grandBrandAmt > 0 ? `${((b.totalAmount / grandBrandAmt) * 100).toFixed(1)}%` : "0.0%";
+          setStyledCell(wsStats, curR, 0, b.brand, st.bodyCenter);
+          setStyledCell(wsStats, curR, 1, b.itemCount, st.bodyCenter);
+          setStyledCell(wsStats, curR, 2, b.totalQty, st.bodyCenter);
+          setStyledCell(wsStats, curR, 3, b.totalAmount, st.bodyNumRight);
+          setStyledCell(wsStats, curR, 4, pct, bodyPctRight);
           curR++;
         });
-        setStyledCell(wsStats, curR, 0, `${b.brand} 小計`, st.statSubRow);
-        setStyledCell(wsStats, curR, 1, `共 ${b.itemCount} 項`, st.statSubRowLeft);
-        setStyledCell(
-          wsStats,
-          curR,
-          2,
-          b.items.reduce((s, x) => s + x.orders, 0),
-          st.statSubRow
-        );
-        setStyledCell(wsStats, curR, 3, b.totalQty, st.statSubRow);
-        setStyledCell(wsStats, curR, 4, b.totalAmount, st.statSubRowNum);
-        curR++;
-      });
 
-      wsStats["!merges"] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: 4 } }];
-      wsStats["!ref"] = xlsLib.utils.encode_range({
-        s: { r: 0, c: 0 },
-        e: { r: Math.max(curR - 1, 5), c: 4 },
-      });
-      wsStats["!cols"] = [{ wch: 18 }, { wch: 38 }, { wch: 14 }, { wch: 14 }, { wch: 16 }];
-      const statRowHeights = [{ hpt: 34 }];
-      for (let i = 1; i < curR; i++) statRowHeights.push({ hpt: 24 });
-      wsStats["!rows"] = statRowHeights;
-      wsStats["!pageSetup"] = { orientation: "landscape", fitToWidth: 1, fitToHeight: 0 };
-      xlsLib.utils.book_append_sheet(wb, wsStats, "耗材廠牌統計");
+        setStyledCell(wsStats, curR, 0, "合計", st.totalCenter);
+        setStyledCell(wsStats, curR, 1, grandItemCnt, st.totalCenter);
+        setStyledCell(wsStats, curR, 2, grandBrandQty, st.totalCenter);
+        setStyledCell(wsStats, curR, 3, grandBrandAmt, st.totalNumRight);
+        setStyledCell(wsStats, curR, 4, "100.0%", {
+          ...st.totalCenter,
+          alignment: { horizontal: "right", vertical: "center" },
+        });
+
+        curR += 2;
+        setStyledCell(wsStats, curR, 0, "二、各廠牌項目與金額明細", st.statSecTitle);
+        curR++;
+
+        const statHeadersB = ["廠    牌", "項目／型號規格", "訂購次數", "數量小計", "金額小計"];
+        statHeadersB.forEach((h, cIdx) => setStyledCell(wsStats, curR, cIdx, h, st.statTableHdr));
+        curR++;
+
+        brandStats.forEach((b) => {
+          b.items.forEach((it, idx) => {
+            setStyledCell(wsStats, curR, 0, idx === 0 ? b.brand : "", st.bodyCenter);
+            setStyledCell(wsStats, curR, 1, it.itemName, st.bodyLeft12);
+            setStyledCell(wsStats, curR, 2, it.orders, st.bodyCenter);
+            setStyledCell(wsStats, curR, 3, it.qty, st.bodyCenter);
+            setStyledCell(wsStats, curR, 4, it.amount, st.bodyNumRight);
+            curR++;
+          });
+          setStyledCell(wsStats, curR, 0, `${b.brand} 小計`, st.statSubRow);
+          setStyledCell(wsStats, curR, 1, `共 ${b.itemCount} 項`, st.statSubRowLeft);
+          setStyledCell(
+            wsStats,
+            curR,
+            2,
+            b.items.reduce((s, x) => s + x.orders, 0),
+            st.statSubRow
+          );
+          setStyledCell(wsStats, curR, 3, b.totalQty, st.statSubRow);
+          setStyledCell(wsStats, curR, 4, b.totalAmount, st.statSubRowNum);
+          curR++;
+        });
+
+        wsStats["!merges"] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: 4 } }];
+        wsStats["!ref"] = xlsLib.utils.encode_range({
+          s: { r: 0, c: 0 },
+          e: { r: Math.max(curR - 1, 5), c: 4 },
+        });
+        wsStats["!cols"] = [{ wch: 18 }, { wch: 36 }, { wch: 14 }, { wch: 14 }, { wch: 16 }];
+        const statRowHeights = [{ hpt: 30.6 }];
+        for (let i = 1; i < curR; i++) statRowHeights.push({ hpt: 25.2 });
+        wsStats["!rows"] = statRowHeights;
+        wsStats["!pageSetup"] = { orientation: "landscape", paperSize: 9, fitToWidth: 1, fitToHeight: 0 };
+        xlsLib.utils.book_append_sheet(wb, wsStats, "耗材廠牌統計");
+      }
 
       const outFileName = `KB${yr}_${mo}_維修月報表.xlsx`;
       xlsLib.writeFile(wb, outFileName);
-      showToast(`已成功匯出並下載（含微軟正黑體 24pt 標題與原表排版）：${outFileName}`, "success");
+      showToast(`已依公司原始報表格式匯出：${outFileName}`, "success");
     }
 
     // =========================================================================
@@ -2059,8 +2223,7 @@
     }
 
     window.addEventListener("DOMContentLoaded", () => {
-      updateEngineStatus();
-      setTimeout(updateEngineStatus, 1000);
+      ensureLibraries();
       setupDragHighlight("dropZone1");
       setupDragHighlight("dropZone2");
       setupDragHighlight("dropZone3");
